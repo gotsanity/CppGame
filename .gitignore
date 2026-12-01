@@ -1,0 +1,35 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+ipch/
+
+# Build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.tlog
+*.log
+
+# vcpkg
+vcpkg_installed/
+
+# CMake (in case it's used later)
+out/
+CMakeSettings.json
+CMakeUserPresets.json
+
+# Obsidian vault settings
+.obsidian/
