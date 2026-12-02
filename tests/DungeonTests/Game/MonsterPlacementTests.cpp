@@ -1,12 +1,15 @@
 // Placement: every floor gets its monsters when it is created, and they go away with it.
 
 #include "Support/StagedGame.h"
+#include "Support/TestData.h"
 #include "Support/TestGame.h"
 
 #include <gtest/gtest.h>
 
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <utility>
@@ -113,6 +116,33 @@ TEST(MonsterPlacement, OnGeneratedFloorsNoMonsterStartsWhereItCanSeeThePlayer)
 {
     for (std::uint64_t seed = 1; seed <= 10; ++seed) {
         Game game = makeGameFromFixture("monsters", seed);
+
+        game.advanceTicks(1);
+
+        EXPECT_EQ(game.snapshot().mode, GameMode::Exploration) << "seed " << seed;
+    }
+}
+
+TEST(MonsterPlacement, OnCaveFloorsNoMonsterStartsWhereItCanSeeThePlayer)
+{
+    std::ifstream rosterFile{fixtureDirectory("monsters") / "monsters.json", std::ios::binary};
+    const std::string monstersJson{std::istreambuf_iterator<char>{rosterFile}, std::istreambuf_iterator<char>{}};
+    ASSERT_FALSE(monstersJson.empty());
+    const std::string cavesOnlyConfig = R"({
+        "ticksPerSecond": 20, "moveIntervalMs": 150, "chordWindowMs": 60,
+        "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
+        "monstersPerFloor": 5,
+        "floor": {
+            "width": 160, "height": 60, "loopPercent": 20,
+            "rooms": { "minSize": 4, "maxSize": 12, "maxRooms": 30, "placementAttempts": 300 },
+            "generators": { "caves": 1 }
+        }
+    })";
+
+    for (std::uint64_t seed = 1; seed <= 10; ++seed) {
+        Game game = makeGameFromContent({{"config.json", cavesOnlyConfig}, {"monsters.json", monstersJson}}, seed);
+        const Snapshot start = game.snapshot();
+        ASSERT_EQ(start.floor.regionAt(start.playerPosition)->kind, RegionKind::Cave) << "seed " << seed;
 
         game.advanceTicks(1);
 
