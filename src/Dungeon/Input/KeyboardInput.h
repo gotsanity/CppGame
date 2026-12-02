@@ -15,7 +15,8 @@ namespace dungeon::input {
 // WASD resolve to one of eight directions: two keys pressed within the chord window give a
 // diagonal. The facade only ever sees the result: MoveCommand when the held direction changes
 // (the facade repeats it at the movement interval), StopMovingCommand when all keys are released.
-// P toggles pause; the '.'/'>' key descends; Esc requests quit.
+// P toggles pause; the '.'/'>' key descends; F attacks (the nearest monster in reach); Space
+// ends the turn in combat; Esc requests quit.
 class KeyboardInput {
 public:
     using Clock = std::chrono::steady_clock;
@@ -41,6 +42,8 @@ private:
     std::array<Key, 4> wasd_{{{'W'}, {'A'}, {'S'}, {'D'}}};
     Key pause_{'P'};
     Key descend_{0xBE}; // VK_OEM_PERIOD: the '.' / '>' key, with or without Shift
+    Key attack_{'F'};
+    Key endTurn_{0x20}; // VK_SPACE
 
     // When the held key set last changed, while its direction is still being settled.
     std::optional<Clock::time_point> settlingSince_;

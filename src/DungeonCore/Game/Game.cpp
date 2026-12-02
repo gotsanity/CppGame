@@ -166,36 +166,6 @@ void Game::wander(Monster& monster)
     }
 }
 
-void Game::checkDetection()
-{
-    if (mode_ != GameMode::Exploration) {
-        return;
-    }
-    std::vector<const Monster*> spotted;
-    for (Monster& monster : monsters_) {
-        const MonsterDefinition& definition = content_.monsters[monster.definition];
-        if (gridDistance(monster.position, player_) <= definition.detectionRadius
-            && hasLineOfSight(floor_, monster.position, player_)) {
-            monster.aware = true;
-            spotted.push_back(&monster);
-        }
-    }
-    if (spotted.empty()) {
-        return;
-    }
-    startCombat();
-    for (const Monster* monster : spotted) {
-        log_.add("The " + content_.monsters[monster->definition].name + " spots you.");
-    }
-}
-
-void Game::startCombat()
-{
-    mode_ = GameMode::Combat;
-    heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
-    log_.add("Combat!");
-}
-
 void Game::submit(const Command& command)
 {
     std::visit([this](const auto& concrete) { handle(concrete); }, command);
@@ -219,6 +189,11 @@ void Game::advanceOneTick()
     }
     wanderMonsters();
     checkDetection();
+}
+
+void Game::setPlayerCharacter(const PlayerCharacter& character)
+{
+    character_ = character;
 }
 
 void Game::setPlayerRevealRadius(int radius)
@@ -255,6 +230,12 @@ Snapshot Game::snapshot() const
 {
     PlayerStats stats = stats_;
     stats.depth = depth_;
+    stats.hp = character_.hitPoints;
+    stats.maxHp = character_.maxHitPoints;
+    stats.armourClass = character_.armourClass;
+    if (!stats.equipment.empty()) {
+        stats.equipment.front().item = character_.weapon.name; // the main hand
+    }
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {
@@ -265,13 +246,17 @@ Snapshot Game::snapshot() const
         monsters.push_back(
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
-    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters)};
+    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
+        killer_};
 }
 
 void Game::handle(const MoveCommand& command)
 {
-    // Combat movement is turn-based (a later ticket); exploration moves are ignored there.
-    if (paused_ || mode_ != GameMode::Exploration) {
+    if (paused_ || mode_ == GameMode::Dead) {
+        return;
+    }
+    if (mode_ == GameMode::Combat) {
+        combatStep(command.direction); // one paid step, no repeat
         return;
     }
     heldMove_ = command.direction;
@@ -287,6 +272,9 @@ void Game::handle(const StopMovingCommand&)
 
 void Game::handle(const PauseCommand&)
 {
+    if (mode_ == GameMode::Dead) {
+        return;
+    }
     paused_ = !paused_;
     heldMove_.reset();
 }

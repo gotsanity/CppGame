@@ -77,8 +77,33 @@ void drawCombatBanner(console::ScreenBuffer& frame)
     frame.text(left, area.top, banner, console::colour::combatBanner);
 }
 
-void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats, bool paused)
+// The initiative order (the active combatant marked) and what is left of the turn.
+int drawInitiative(console::ScreenBuffer& frame, const CombatView& combat, int row)
 {
+    const ScreenRect& area = layout::statsPanel;
+    textIn(frame, area, row++, "Initiative (round " + std::to_string(combat.round) + ")", console::colour::darkGrey);
+    const int lastRow = area.height - 5; // leave room for the turn line and the key hints
+    for (const InitiativeView& entry : combat.order) {
+        if (row >= lastRow) {
+            textIn(frame, area, row++, "  ...", console::colour::darkGrey);
+            break;
+        }
+        const bool active = entry.id == combat.activeId;
+        const std::string line = (active ? "> " : "  ") + std::to_string(entry.total) + "  " + entry.name;
+        textIn(frame, area, row++, line, active ? console::colour::yellow : console::colour::white);
+    }
+    if (combat.activeId == playerCombatant) {
+        const std::string turn = "Move " + std::to_string(combat.movementLeft) + "  Action "
+            + (combat.actionAvailable ? "yes" : "no") + "  Bonus " + (combat.bonusActionAvailable ? "yes" : "no");
+        textIn(frame, area, row++, turn, console::colour::white);
+    }
+    return row;
+}
+
+void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
+{
+    const PlayerStats& stats = snapshot.stats;
+    const bool paused = snapshot.paused;
     const ScreenRect& area = layout::statsPanel;
     const WORD label = console::colour::darkGrey;
     const WORD value = console::colour::white;
@@ -99,11 +124,20 @@ void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats, bool paus
         line += item.item.empty() ? "-" : item.item;
         textIn(frame, area, row++, line, value);
     }
+    if (snapshot.combat) {
+        ++row;
+        drawInitiative(frame, *snapshot.combat, row);
+    }
 
     // Key hint, at the foot of the panel.
     if (paused) {
         textIn(frame, area, area.height - 2, "PAUSED", console::colour::yellow);
         textIn(frame, area, area.height - 1, "P: resume  Esc: quit", label);
+    }
+    else if (snapshot.mode == GameMode::Combat) {
+        textIn(frame, area, area.height - 3, "WASD: step / bump to attack", label);
+        textIn(frame, area, area.height - 2, "F: attack  Space: end turn", label);
+        textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }
     else {
         textIn(frame, area, area.height - 3, ">: descend (on the stairs)", label);
@@ -123,17 +157,38 @@ void drawLog(console::ScreenBuffer& frame, const std::vector<std::string>& messa
     }
 }
 
+// The death screen (permadeath): who killed you and how deep you got, over the last messages.
+void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages)
+{
+    const ScreenRect& screen = layout::screen;
+    const auto centred = [&](int row, std::string_view line, WORD attributes) {
+        frame.text((screen.width - static_cast<int>(line.size())) / 2, row, line, attributes);
+    };
+    const int middle = screen.height / 2;
+    centred(middle - 4, "  YOU HAVE DIED  ", console::colour::combatBanner);
+    centred(middle - 2, "Killed by the " + snapshot.killer + " on depth " + std::to_string(snapshot.stats.depth) + ".",
+        console::colour::white);
+    centred(middle - 1, "Level " + std::to_string(snapshot.stats.level) + "   Gold " + std::to_string(snapshot.stats.gold),
+        console::colour::grey);
+    centred(middle + 1, "Esc: quit", console::colour::darkGrey);
+    drawLog(frame, messages);
+}
+
 } // namespace
 
 void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages)
 {
     frame.clear();
+    if (snapshot.mode == GameMode::Dead) {
+        drawDeathScreen(frame, snapshot, messages);
+        return;
+    }
     drawMap(frame, snapshot);
     if (snapshot.mode == GameMode::Combat) {
         drawCombatBanner(frame);
     }
     drawDividers(frame);
-    drawStats(frame, snapshot.stats, snapshot.paused);
+    drawStats(frame, snapshot);
     drawLog(frame, messages);
 }
 

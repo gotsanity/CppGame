@@ -2,6 +2,7 @@
 
 #include "World/Direction.h"
 
+#include <optional>
 #include <variant>
 
 namespace dungeon {
@@ -9,8 +10,9 @@ namespace dungeon {
 // Discrete player commands accepted by Game::submit. One struct per command; each gets a
 // matching Game::handle overload. Add new commands by appending a struct and a variant entry.
 
-// Step one square now in one of eight directions, then keep stepping once per movement
-// interval (as real time advances) until a StopMovingCommand or another move arrives.
+// Exploration: step one square now in one of eight directions, then keep stepping once per
+// movement interval (as real time advances) until a StopMovingCommand or another move arrives.
+// Combat: one step, paid from the turn's movement (no repeat); moving into a monster attacks it.
 struct MoveCommand {
     Direction direction;
 };
@@ -25,10 +27,21 @@ struct PauseCommand {};
 // is generated one level deeper. Refused anywhere but on the down-stair.
 struct DescendCommand {};
 
+// Combat, on your turn: attack with your weapon, spending your action. `target` is a monster id
+// (MonsterView::id); without one, the nearest monster in reach (lowest id on a tie).
+struct AttackCommand {
+    std::optional<int> target;
+};
+
+// Combat, on your turn: end it, giving up whatever movement and actions are left.
+struct EndTurnCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
     PauseCommand,
-    DescendCommand>;
+    DescendCommand,
+    AttackCommand,
+    EndTurnCommand>;
 
 } // namespace dungeon
