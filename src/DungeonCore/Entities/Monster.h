@@ -14,6 +14,8 @@ struct Monster {
     int hitPoints = 0;
     // Has it noticed the player? Set on detection; aware monsters take part in combat.
     bool aware = false;
+    // Caught by the player's surprise attack: it loses its next (first) turn in the fight.
+    bool surprised = false;
     // Exploration only: ticks left until its next wander step (its own timer).
     int ticksUntilWander = 0;
 };

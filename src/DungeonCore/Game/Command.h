@@ -27,7 +27,8 @@ struct PauseCommand {};
 // is generated one level deeper. Refused anywhere but on the down-stair.
 struct DescendCommand {};
 
-// Combat, on your turn: attack with your weapon, spending your action. `target` is a monster id
+// Combat, on your turn: attack with your weapon, spending your action. Exploring: the same
+// attack starts combat (a monster that hadn't noticed you is surprised). `target` is a monster id
 // (MonsterView::id); without one, the nearest monster in reach (lowest id on a tie).
 struct AttackCommand {
     std::optional<int> target;
