@@ -30,8 +30,21 @@ const std::string goblin = R"({
     "id": "goblin", "name": "Goblin", "glyph": "g",
     "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
                "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
+    "attack": { "name": "Scimitar", "toHit": 4, "damage": "1d6+2" },
     "detectionRadius": 6
 })";
+
+// A goblin whose "attack" object is `attackJson`.
+std::string goblinWithAttack(const std::string& attackJson)
+{
+    return R"({ "monsters": [ {
+        "id": "goblin", "name": "Goblin", "glyph": "g",
+        "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
+                   "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
+        "attack": )" + attackJson + R"(,
+        "detectionRadius": 6
+    } ] })";
+}
 
 ContentError loadExpectingError(const std::string& monstersJson)
 {
@@ -66,6 +79,47 @@ TEST(MonsterDefinitions, AreLoadedFromMonstersJson)
     EXPECT_EQ(monster.detectionRadius, 6);
 }
 
+TEST(MonsterDefinitions, HaveAnAttackWithAToHitBonusAndDamageDice)
+{
+    const ContentSet content = loadMonsters(goblinWithAttack(R"({ "name": "Greataxe", "toHit": 5, "damage": "2d6+3" })"));
+
+    const MonsterAttack& attack = content.monsters.at(0).attack;
+    EXPECT_EQ(attack.name, "Greataxe");
+    EXPECT_EQ(attack.toHit, 5);
+    EXPECT_EQ(attack.damage, (DiceExpression{2, 6, 3}));
+}
+
+TEST(MonsterDefinitions, DamageDiceMayOmitTheCountAndModifierOrSubtract)
+{
+    EXPECT_EQ(loadMonsters(goblinWithAttack(R"({ "name": "Bite", "toHit": 0, "damage": "d4" })"))
+                  .monsters.at(0).attack.damage,
+        (DiceExpression{1, 4, 0}));
+    EXPECT_EQ(loadMonsters(goblinWithAttack(R"({ "name": "Bite", "toHit": -1, "damage": "1d4-1" })"))
+                  .monsters.at(0).attack.damage,
+        (DiceExpression{1, 4, -1}));
+}
+
+TEST(MonsterDefinitions, BadDamageNotationIsNamedByField)
+{
+    const ContentError error = loadExpectingError(goblinWithAttack(R"({ "name": "Bite", "toHit": 4, "damage": "2x6" })"));
+
+    EXPECT_EQ(error.field(), "monsters[0].attack.damage");
+    EXPECT_THAT(error.what(), HasSubstr("dice"));
+}
+
+TEST(MonsterDefinitions, AnAttackIsRequired)
+{
+    const ContentError error = loadExpectingError(R"({ "monsters": [ {
+        "id": "goblin", "name": "Goblin", "glyph": "g",
+        "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
+                   "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
+        "detectionRadius": 6
+    } ] })");
+
+    EXPECT_EQ(error.field(), "monsters[0].attack");
+    EXPECT_THAT(error.what(), HasSubstr("missing"));
+}
+
 TEST(MonsterDefinitions, WanderIntervalDefaultsToTheConfigSetting)
 {
     const ContentSet content = loadMonsters(R"({ "monsters": [ )" + goblin + R"( ] })");
@@ -80,6 +134,7 @@ TEST(MonsterDefinitions, AMonsterCanHaveItsOwnWanderInterval)
         "id": "rat", "name": "Rat", "glyph": "r",
         "stats": { "hitPoints": 1, "armourClass": 10, "speed": 20,
                    "abilities": { "str": 2, "dex": 11, "con": 9, "int": 2, "wis": 10, "cha": 4 } },
+        "attack": { "name": "Bite", "toHit": 0, "damage": "1d4" },
         "detectionRadius": 4,
         "wanderIntervalMs": { "min": 300, "max": 450 }
     } ] })");

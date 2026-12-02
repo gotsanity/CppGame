@@ -1,0 +1,309 @@
+// Game's combat orchestration: detection into combat, the turn loop, player and monster actions.
+// The rules themselves (initiative order, the action economy, attack resolution, approach
+// steps) are in Combat/; this file only wires them to the game state and the log.
+
+#include "Game/Game.h"
+
+#include "Combat/Approach.h"
+#include "Combat/Attack.h"
+#include "Core/Abilities.h"
+#include "World/LineOfSight.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+namespace dungeon {
+
+namespace {
+
+std::string signedModifier(int modifier)
+{
+    return modifier < 0 ? " - " + std::to_string(-modifier) : " + " + std::to_string(modifier);
+}
+
+std::string describeInitiative(const std::string& opening, const InitiativeEntry& entry)
+{
+    return opening + ": " + std::to_string(entry.roll) + signedModifier(entry.modifier) + " = "
+        + std::to_string(entry.total()) + ".";
+}
+
+} // namespace
+
+const MonsterDefinition& Game::definitionOf(const Monster& monster) const
+{
+    return content_.monsters[monster.definition];
+}
+
+Monster* Game::monsterAt(Position position)
+{
+    const auto found = std::find_if(
+        monsters_.begin(), monsters_.end(), [&](const Monster& monster) { return monster.position == position; });
+    return found == monsters_.end() ? nullptr : &*found;
+}
+
+Monster* Game::monsterById(int id)
+{
+    const auto found =
+        std::find_if(monsters_.begin(), monsters_.end(), [&](const Monster& monster) { return monster.id == id; });
+    return found == monsters_.end() ? nullptr : &*found;
+}
+
+void Game::checkDetection()
+{
+    if (mode_ == GameMode::Dead) {
+        return;
+    }
+    std::vector<int> spotted;
+    for (Monster& monster : monsters_) {
+        if (!monster.aware && gridDistance(monster.position, player_) <= definitionOf(monster).detectionRadius
+            && hasLineOfSight(floor_, monster.position, player_)) {
+            monster.aware = true;
+            spotted.push_back(monster.id);
+        }
+    }
+    if (spotted.empty()) {
+        return;
+    }
+    if (mode_ == GameMode::Exploration) {
+        log_.add("Combat!");
+    }
+    for (const int id : spotted) {
+        log_.add("The " + definitionOf(*monsterById(id)).name + " spots you.");
+    }
+    if (mode_ == GameMode::Exploration) {
+        startCombat();
+        return;
+    }
+    for (const int id : spotted) { // already fighting: the newcomers join the order
+        encounter_->join(rollInitiativeFor(id));
+    }
+}
+
+InitiativeEntry Game::rollInitiativeFor(int combatant)
+{
+    if (combatant == playerCombatant) {
+        const InitiativeEntry entry = rollInitiative(combatant, abilityModifier(character_.abilities.dexterity), *random_);
+        log_.add(describeInitiative("You roll initiative", entry));
+        return entry;
+    }
+    const MonsterDefinition& definition = definitionOf(*monsterById(combatant));
+    const InitiativeEntry entry =
+        rollInitiative(combatant, abilityModifier(definition.stats.abilities.dexterity), *random_);
+    log_.add(describeInitiative("The " + definition.name + " rolls initiative", entry));
+    return entry;
+}
+
+TurnBudget Game::turnBudgetFor(int combatant) const
+{
+    if (combatant == playerCombatant) {
+        return TurnBudget::forSpeed(character_.speed);
+    }
+    const auto found = std::find_if(
+        monsters_.begin(), monsters_.end(), [&](const Monster& monster) { return monster.id == combatant; });
+    return TurnBudget::forSpeed(definitionOf(*found).stats.speed);
+}
+
+void Game::startCombat()
+{
+    mode_ = GameMode::Combat;
+    heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
+
+    // The player, then every aware monster in id order, rolls initiative.
+    std::vector<InitiativeEntry> entries{rollInitiativeFor(playerCombatant)};
+    for (const Monster& monster : monsters_) {
+        if (monster.aware) {
+            entries.push_back(rollInitiativeFor(monster.id));
+        }
+    }
+    encounter_.emplace(std::move(entries), TurnBudget{});
+    encounter_->budget() = turnBudgetFor(encounter_->active());
+    runMonsterTurns();
+}
+
+void Game::endCombat()
+{
+    encounter_.reset();
+    mode_ = GameMode::Exploration;
+    ticksUntilNextStep_ = 0;
+    log_.add("The fight is over.");
+}
+
+bool Game::isPlayersTurn() const
+{
+    return mode_ == GameMode::Combat && encounter_ && encounter_->active() == playerCombatant;
+}
+
+void Game::endTurn()
+{
+    encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
+    runMonsterTurns();
+}
+
+void Game::runMonsterTurns()
+{
+    while (mode_ == GameMode::Combat && encounter_->active() != playerCombatant) {
+        takeMonsterTurn(*monsterById(encounter_->active()));
+        if (mode_ != GameMode::Combat) {
+            return; // the player died
+        }
+        encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
+    }
+    if (mode_ == GameMode::Combat && encounter_->round() > 1) {
+        log_.add("Round " + std::to_string(encounter_->round()) + ": your turn.");
+    }
+}
+
+void Game::takeMonsterTurn(Monster& monster)
+{
+    // Approach and attack: close in up to its speed, then attack if the player is in reach.
+    TurnBudget& budget = encounter_->budget();
+    while (gridDistance(monster.position, player_) > 1 && budget.movementLeft() > 0) {
+        const auto step = stepToward(floor_, monster.position, player_,
+            [&](Position square) { return isOccupied(square); });
+        if (!step) {
+            break;
+        }
+        monster.position = *step;
+        budget.spendMovement();
+    }
+    if (gridDistance(monster.position, player_) <= 1 && budget.spendAction()) {
+        monsterAttack(monster);
+    }
+}
+
+void Game::monsterAttack(const Monster& attacker)
+{
+    const MonsterDefinition& definition = definitionOf(attacker);
+    const AttackResult result = resolveAttack(dungeon::monsterAttack(definition), character_.armourClass, *random_);
+    log_.add(describeAttack("The " + definition.name + " attacks you", result));
+    if (!result.hit) {
+        return;
+    }
+    character_.hitPoints = std::max(0, character_.hitPoints - result.damage);
+    if (character_.hitPoints == 0) {
+        mode_ = GameMode::Dead;
+        killer_ = definition.name;
+        encounter_.reset();
+        heldMove_.reset();
+        log_.add("You die. Killed by the " + definition.name + " on depth " + std::to_string(depth_) + ".");
+    }
+}
+
+void Game::playerAttack(Monster& target)
+{
+    if (!encounter_->budget().spendAction()) {
+        log_.add("You have already used your action this turn.");
+        return;
+    }
+    const MonsterDefinition& definition = definitionOf(target);
+    const AttackResult result = resolveAttack(weaponAttack(character_), definition.stats.armourClass, *random_);
+    log_.add(describeAttack("You attack the " + definition.name, result));
+    if (!target.aware) {
+        // Attacking a monster wakes it; it joins the fight (surprise is a later ticket).
+        target.aware = true;
+        if (result.damage < target.hitPoints) {
+            encounter_->join(rollInitiativeFor(target.id));
+        }
+    }
+    if (!result.hit) {
+        return;
+    }
+    target.hitPoints -= result.damage;
+    if (target.hitPoints > 0) {
+        return;
+    }
+    log_.add("The " + definition.name + " dies.");
+    encounter_->leave(target.id);
+    const int deadId = target.id;
+    std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
+    const bool hostileLeft =
+        std::any_of(monsters_.begin(), monsters_.end(), [](const Monster& monster) { return monster.aware; });
+    if (!hostileLeft) {
+        endCombat();
+    }
+}
+
+void Game::combatStep(Direction direction)
+{
+    if (!isPlayersTurn()) {
+        return;
+    }
+    const Position target = player_ + offsetOf(direction);
+    if (Monster* monster = monsterAt(target)) {
+        playerAttack(*monster); // moving into a monster attacks it
+        return;
+    }
+    if (!floor_.isWalkable(target)) {
+        log_.add("You bump into a wall.");
+        return;
+    }
+    if (!encounter_->budget().spendMovement()) {
+        log_.add("You have no movement left this turn.");
+        return;
+    }
+    player_ = target;
+    revealAroundPlayer();
+    checkDetection();
+}
+
+void Game::handle(const AttackCommand& command)
+{
+    if (paused_ || !isPlayersTurn()) {
+        return;
+    }
+    Monster* target = nullptr;
+    if (command.target) {
+        target = monsterById(*command.target);
+        if (target == nullptr || gridDistance(target->position, player_) > 1) {
+            log_.add("That target is out of reach.");
+            return;
+        }
+    }
+    else {
+        for (Monster& monster : monsters_) { // monsters_ is in id order
+            if (gridDistance(monster.position, player_) <= 1) {
+                target = &monster;
+                break;
+            }
+        }
+        if (target == nullptr) {
+            log_.add("There is nothing in reach to attack.");
+            return;
+        }
+    }
+    playerAttack(*target);
+}
+
+void Game::handle(const EndTurnCommand&)
+{
+    if (paused_ || !isPlayersTurn()) {
+        return;
+    }
+    endTurn();
+}
+
+std::optional<CombatView> Game::combatView() const
+{
+    if (mode_ != GameMode::Combat || !encounter_) {
+        return std::nullopt;
+    }
+    CombatView view;
+    for (const InitiativeEntry& entry : encounter_->order()) {
+        std::string name = "You";
+        if (entry.combatant != playerCombatant) {
+            const auto found = std::find_if(monsters_.begin(), monsters_.end(),
+                [&](const Monster& monster) { return monster.id == entry.combatant; });
+            name = definitionOf(*found).name;
+        }
+        view.order.push_back(InitiativeView{entry.combatant, std::move(name), entry.total()});
+    }
+    view.activeId = encounter_->active();
+    view.round = encounter_->round();
+    view.movementLeft = encounter_->budget().movementLeft();
+    view.actionAvailable = encounter_->budget().hasAction();
+    view.bonusActionAvailable = encounter_->budget().hasBonusAction();
+    return view;
+}
+
+} // namespace dungeon

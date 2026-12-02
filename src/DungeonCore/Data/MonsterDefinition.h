@@ -1,19 +1,19 @@
 #pragma once
 
+#include "Core/Abilities.h"
+#include "Core/Dice.h"
 #include "Game/Settings.h"
 
 #include <string>
 
 namespace dungeon {
 
-// The six 5e ability scores.
-struct AbilityScores {
-    int strength = 10;
-    int dexterity = 10;
-    int constitution = 10;
-    int intelligence = 10;
-    int wisdom = 10;
-    int charisma = 10;
+// A monster's attack, as a 5e stat block gives it: "Scimitar: +4 to hit, 1d6+2 slashing".
+// The to-hit bonus and the damage modifier already include the ability modifier and proficiency.
+struct MonsterAttack {
+    std::string name = "Strike";
+    int toHit = 0;
+    DiceExpression damage{1, 4, 0};
 };
 
 // A monster type's combat numbers (5e stat block, trimmed to what the game uses so far).
@@ -30,6 +30,7 @@ struct MonsterDefinition {
     std::string name; // shown in the log, e.g. "Goblin"
     char glyph = '?'; // drawn on the map
     MonsterStats stats;
+    MonsterAttack attack;
     // The monster notices the player within this many squares (counting diagonals as one),
     // and only with a clear line of sight.
     int detectionRadius = 0;

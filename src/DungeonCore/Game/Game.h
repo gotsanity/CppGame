@@ -1,6 +1,9 @@
 #pragma once
 
+#include "Combat/Encounter.h"
+#include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
+#include "Entities/PlayerCharacter.h"
 #include "Data/ContentSet.h"
 #include "Entities/Monster.h"
 #include "Game/Command.h"
@@ -61,11 +64,18 @@ public:
     int playerRevealRadius() const { return revealRadius_; }
     void setPlayerRevealRadius(int radius);
 
+    // The player's combat numbers (abilities, proficiency, HP, AC, speed, weapon). A new game
+    // starts with placeholderCharacter(); character creation and equipment replace it here.
+    const PlayerCharacter& playerCharacter() const { return character_; }
+    void setPlayerCharacter(const PlayerCharacter& character);
+
 private:
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);
     void handle(const DescendCommand& command);
+    void handle(const AttackCommand& command);
+    void handle(const EndTurnCommand& command);
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -77,10 +87,28 @@ private:
     void wander(Monster& monster);
     int rollWanderTicks(const Monster& monster, RandomSource& random) const;
     bool isOccupied(Position position) const;
-    // Exploration: every monster within its detection radius and with line of sight to the
-    // player becomes aware; if any did, combat starts.
+    // Every unaware monster within its detection radius and with line of sight to the player
+    // becomes aware. Exploring, that starts combat; in combat, they join the initiative order.
     void checkDetection();
+    // Combat (Combat/): the turn loop. Game orchestrates; the rules live in Combat/.
     void startCombat();
+    void endCombat();
+    InitiativeEntry rollInitiativeFor(int combatant);
+    TurnBudget turnBudgetFor(int combatant) const;
+    // Ends the active combatant's turn, then plays monster turns until it is the player's turn
+    // again (or the fight or the player is over).
+    void endTurn();
+    void runMonsterTurns();
+    void takeMonsterTurn(Monster& monster);
+    // The player's weapon attack on `target`, paid from the action; kills and ends combat as needed.
+    void playerAttack(Monster& target);
+    void monsterAttack(const Monster& attacker);
+    bool isPlayersTurn() const;
+    void combatStep(Direction direction);
+    Monster* monsterAt(Position position);
+    Monster* monsterById(int id);
+    const MonsterDefinition& definitionOf(const Monster& monster) const;
+    std::optional<CombatView> combatView() const;
     // Reveals around the player: inside a Room, the whole room and its walls; anywhere else
     // (corridors, caves), every square within the player's reveal radius.
     void revealAroundPlayer();
@@ -105,7 +133,10 @@ private:
     std::optional<Direction> heldMove_;
     int ticksUntilNextStep_ = 0;
     MessageLog log_;
-    PlayerStats stats_ = placeholderPlayerStats();
+    PlayerStats stats_ = placeholderPlayerStats(); // level, XP, gold, equipment (HP and AC come from character_)
+    PlayerCharacter character_ = placeholderCharacter();
+    std::optional<Encounter> encounter_; // the fight, in Combat mode only
+    std::string killer_;                 // Dead mode: who killed the player
 };
 
 } // namespace dungeon

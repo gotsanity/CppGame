@@ -1,0 +1,49 @@
+#pragma once
+
+#include "Core/Dice.h"
+#include "Core/RandomSource.h"
+#include "Data/MonsterDefinition.h"
+#include "Entities/PlayerCharacter.h"
+
+#include <string>
+#include <string_view>
+
+namespace dungeon {
+
+// Everything an attack roll needs from the attacker: its to-hit bonus and its damage dice
+// (with the damage modifier folded into the expression).
+struct AttackProfile {
+    int attackBonus = 0;
+    DiceExpression damage;
+};
+
+// The player's attack with their weapon: d20 + the weapon's ability modifier + proficiency to
+// hit, weapon dice + the same modifier for damage.
+AttackProfile weaponAttack(const PlayerCharacter& character);
+// A monster's attack, straight from its stat block.
+AttackProfile monsterAttack(const MonsterDefinition& definition);
+
+// How one attack roll went (5e): a natural 20 always hits and is critical (damage dice doubled),
+// a natural 1 always misses, otherwise d20 + bonus >= AC hits. Damage is only rolled on a hit,
+// and is never below 0.
+struct AttackResult {
+    int natural = 0;
+    int attackBonus = 0;
+    int total = 0;
+    int targetArmourClass = 0;
+    bool hit = false;
+    bool critical = false;
+    DiceExpression damageDice; // as rolled (doubled dice on a critical)
+    DiceRoll damageRoll;       // empty when the attack missed
+    int damage = 0;
+};
+
+AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass, RandomSource& random);
+
+// The log line for an attack, e.g.
+//   "You attack the goblin: 12 + 5 = 17 vs AC 15, hit for 7 (1d8+3: 4 + 3)."
+//   "The goblin attacks you: 1 + 4 = 5 vs AC 16, natural 1, miss."
+// `opening` is the clause before the colon ("You attack the goblin").
+std::string describeAttack(std::string_view opening, const AttackResult& result);
+
+} // namespace dungeon

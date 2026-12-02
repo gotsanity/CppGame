@@ -3,11 +3,13 @@
 namespace dungeon {
 
 // The game's top-level mode. Exploration runs in real time (ticks move the player and the
-// monsters); Combat is turn-based and freezes the real-time simulation. Later tickets add
-// character creation, merchant and death.
+// monsters); Combat is turn-based and freezes the real-time simulation. Dead is the end of the
+// run (permadeath): every command is ignored and time stands still. Later tickets add character
+// creation and the merchant.
 enum class GameMode {
     Exploration,
     Combat,
+    Dead,
 };
 
 } // namespace dungeon

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/Dice.h"
+
 #include <nlohmann/json.hpp>
 
 #include <string>
@@ -33,6 +35,8 @@ public:
     std::string requiredString(std::string_view key) const;
     // A string of exactly one printable ASCII character (map glyphs).
     char requiredChar(std::string_view key) const;
+    // A dice notation string such as "2d6+3" (Core/Dice.h).
+    DiceExpression requiredDice(std::string_view key) const;
     // An array whose every element is an object; element i is named "key[i]" in errors.
     std::vector<JsonFields> requiredObjectArray(std::string_view key) const;
 

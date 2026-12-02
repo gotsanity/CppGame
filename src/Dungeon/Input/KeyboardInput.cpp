@@ -42,11 +42,22 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     }
     pause_.down = pauseDown;
 
-    const bool descendDown = isDown(descend_.virtualKey);
-    if (descendDown && !descend_.down) {
+    // One-shot keys: a command on each press, nothing while held.
+    const auto pressed = [](Key& key) {
+        const bool down = isDown(key.virtualKey);
+        const bool wasUp = !key.down;
+        key.down = down;
+        return down && wasUp;
+    };
+    if (pressed(descend_)) {
         commands.emplace_back(DescendCommand{});
     }
-    descend_.down = descendDown;
+    if (pressed(attack_)) {
+        commands.emplace_back(AttackCommand{});
+    }
+    if (pressed(endTurn_)) {
+        commands.emplace_back(EndTurnCommand{});
+    }
 
     bool changed = false;
     for (Key& key : wasd_) {
