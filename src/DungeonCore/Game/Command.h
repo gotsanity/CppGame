@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Combat/PlayerGear.h"
 #include "Core/Abilities.h"
 #include "Items/Equipment.h"
 #include "World/Direction.h"
@@ -119,6 +120,28 @@ struct SellCommand {
 // Merchant mode: stop trading and go back to exploring.
 struct LeaveMerchantCommand {};
 
+// Targeting (Combat/Targeting.h): attack with the weapon in `hand`, choosing the target. With no
+// valid target it is refused with a log line; with exactly one it attacks that one at once (as
+// AttackCommand); with more it starts targeting (Snapshot::targeting), the last target preselected
+// if it is still valid, else the nearest. Exploring (main hand only) or on your turn in combat;
+// the off hand needs what OffHandAttackCommand needs. Moving into a monster still attacks it
+// straight away, and AttackCommand still takes an explicit or the nearest target.
+struct TargetAttackCommand {
+    Hand hand = Hand::Main;
+};
+
+// While targeting: select the next / previous valid target (nearest first, wrapping around).
+// The log names it with its HP.
+struct NextTargetCommand {};
+struct PreviousTargetCommand {};
+
+// While targeting: carry out the action on the selected target, which becomes the last target.
+struct ConfirmTargetCommand {};
+
+// While targeting: back out; nothing is spent and the last target stays as it was.
+// While targeting, every other command but PauseCommand is ignored, and time stands still.
+struct CancelTargetingCommand {};
+
 // Exploring: take this floor's short rest, spending up to `hitDice` hit dice one at a time (each
 // heals d<class hit die> + CON modifier, at least 0); without a number, dice are spent until HP is
 // full or none are left. Spending none still rests (short-rest resources recharge). Refused (with
@@ -149,6 +172,11 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
-    ShortRestCommand>;
+    ShortRestCommand,
+    TargetAttackCommand,
+    NextTargetCommand,
+    PreviousTargetCommand,
+    ConfirmTargetCommand,
+    CancelTargetingCommand>;
 
 } // namespace dungeon

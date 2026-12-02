@@ -190,14 +190,22 @@ void Game::submit(const Command& command)
     if (creationCommand != (mode_ == GameMode::CharacterCreation)) {
         return;
     }
+    // While targeting, only the targeting commands (and pause) do anything.
+    const bool targetingCommand = std::holds_alternative<NextTargetCommand>(command)
+        || std::holds_alternative<PreviousTargetCommand>(command)
+        || std::holds_alternative<ConfirmTargetCommand>(command)
+        || std::holds_alternative<CancelTargetingCommand>(command);
+    if (targeting_ && !targetingCommand && !std::holds_alternative<PauseCommand>(command)) {
+        return;
+    }
     std::visit([this](const auto& concrete) { handle(concrete); }, command);
 }
 
 void Game::advanceTicks(int ticks)
 {
     assert(ticks >= 0);
-    // Real time only runs while exploring: paused and combat both freeze the simulation.
-    for (int i = 0; i < ticks && !paused_ && mode_ == GameMode::Exploration; ++i) {
+    // Real time only runs while exploring: paused, aiming and combat all freeze the simulation.
+    for (int i = 0; i < ticks && !paused_ && !targeting_ && mode_ == GameMode::Exploration; ++i) {
         advanceOneTick();
     }
 }
@@ -288,6 +296,7 @@ Snapshot Game::snapshot() const
         shopView()};
     snapshot.seed = random_->seed();
     snapshot.finishedRun = finishedRun();
+    snapshot.targeting = targetingView();
     return snapshot;
 }
 

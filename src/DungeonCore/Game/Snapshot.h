@@ -82,6 +82,19 @@ struct CombatView {
     bool bonusActionAvailable = false;
 };
 
+// Targeting in progress (Combat/Targeting.h): who can be targeted and who is.
+struct TargetingView {
+    std::string action;          // what the target is for, as the log says it ("your Shortbow")
+    int range = 0;               // squares
+    int areaRadius = 0;          // 0: single target; 1: the target and the 8 squares around it
+    std::vector<int> candidates; // MonsterView ids of the valid targets, nearest first
+    int target = 0;              // the selected one (one of `candidates`): highlight it
+    // With an area: the walkable squares it covers around the target (draw them as the preview),
+    // and who stands there: MonsterView ids, plus playerCombatant (0) when you are caught in it.
+    std::vector<Position> area;
+    std::vector<int> affected;
+};
+
 // A read-only copy of everything the executable may draw. Built by Game::snapshot().
 // Later tickets add fields (target, ...) here.
 struct Snapshot {
@@ -113,6 +126,8 @@ struct Snapshot {
     std::optional<std::uint64_t> seed;
     // Dead mode only: the finished run, as the graveyard records it (Graveyard/Graveyard.h).
     std::optional<RunRecord> finishedRun;
+    // Set only while choosing a target (Tab / Shift+Tab, Enter, Esc in the executable).
+    std::optional<TargetingView> targeting;
 };
 
 } // namespace dungeon
