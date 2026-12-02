@@ -102,6 +102,12 @@ private:
     void takeMonsterTurn(Monster& monster);
     // The player's weapon attack on `target`, paid from the action; kills and ends combat as needed.
     void playerAttack(Monster& target);
+    // Exploring, the player attacks `target` (by walking into it or with the attack command):
+    // combat starts, and the attack is the player's first action.
+    void attackFromExploration(Monster& target);
+    // The player attacks `target`, which isn't in the fight yet: the surprise rule
+    // (Combat/Surprise.h) decides whether it loses its first turn, and it becomes aware.
+    void checkSurprise(Monster& target);
     void monsterAttack(const Monster& attacker);
     bool isPlayersTurn() const;
     void combatStep(Direction direction);
