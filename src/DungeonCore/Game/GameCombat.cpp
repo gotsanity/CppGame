@@ -11,6 +11,7 @@
 #include "World/LineOfSight.h"
 
 #include <algorithm>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -109,6 +110,7 @@ void Game::startCombat()
 {
     mode_ = GameMode::Combat;
     heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
+    attackedThisTurn_ = false;
 
     // The player, then every aware monster in id order, rolls initiative.
     std::vector<InitiativeEntry> entries{rollInitiativeFor(playerCombatant)};
@@ -137,6 +139,7 @@ bool Game::isPlayersTurn() const
 
 void Game::endTurn()
 {
+    attackedThisTurn_ = false;
     encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
     runMonsterTurns();
 }
@@ -239,15 +242,42 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     }
 }
 
-void Game::playerAttack(Monster& target)
+void Game::playerAttack(Monster& target, Hand hand)
 {
-    if (!encounter_->budget().spendAction()) {
-        log_.add("You have already used your action this turn.");
+    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand);
+    int ammoSlot = -1;
+    if (attack.ammoItem) {
+        const std::span<const Item> carried = inventory_.slots();
+        const auto found = std::find_if(carried.begin(), carried.end(),
+            [&](const Item& item) { return item.definition == *attack.ammoItem; });
+        if (found == carried.end()) {
+            log_.add("You have no " + attack.ammoName + " left for your " + attack.weaponName + ".");
+            return;
+        }
+        ammoSlot = static_cast<int>(found - carried.begin());
+    }
+    TurnBudget& budget = encounter_->budget();
+    if (hand == Hand::Main ? !budget.spendAction() : !budget.spendBonusAction()) {
+        log_.add(hand == Hand::Main ? "You have already used your action this turn."
+                                    : "You have already used your bonus action this turn.");
         return;
     }
+    if (hand == Hand::Main) {
+        attackedThisTurn_ = true;
+    }
+    if (ammoSlot >= 0) {
+        inventory_.take(ammoSlot, 1);
+    }
     const MonsterDefinition& definition = definitionOf(target);
-    const AttackResult result = resolveAttack(weaponAttack(character_), armourClassOf(target), *random_);
-    log_.add(describeAttack("You attack the " + definition.name, result));
+    const AttackResult result = resolveAttack(attack.profile, armourClassOf(target), *random_);
+    std::string opening = "You attack the " + definition.name;
+    if (attack.ranged) {
+        opening = "You shoot the " + definition.name + " with your " + attack.weaponName;
+    }
+    else if (hand == Hand::Off) {
+        opening = "You attack the " + definition.name + " with your off-hand " + attack.weaponName;
+    }
+    log_.add(describeAttack(opening, result));
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight, maybe surprised.
         checkSurprise(target);
@@ -357,31 +387,62 @@ void Game::handle(const AttackCommand& command)
     if (paused_ || !(exploring || isPlayersTurn())) {
         return;
     }
-    Monster* target = nullptr;
-    if (command.target) {
-        target = monsterById(*command.target);
-        if (target == nullptr || gridDistance(target->position, player_) > 1) {
-            log_.add("That target is out of reach.");
-            return;
-        }
-    }
-    else {
-        for (Monster& monster : monsters_) { // monsters_ is in id order
-            if (gridDistance(monster.position, player_) <= 1) {
-                target = &monster;
-                break;
-            }
-        }
-        if (target == nullptr) {
-            log_.add("There is nothing in reach to attack.");
-            return;
-        }
+    Monster* target = attackTarget(command.target, Hand::Main);
+    if (target == nullptr) {
+        return;
     }
     if (exploring) {
         attackFromExploration(*target);
         return;
     }
     playerAttack(*target);
+}
+
+Monster* Game::attackTarget(std::optional<int> id, Hand hand)
+{
+    const int reach = playerWeaponAttack(character_, content_.items, hand).reach;
+    const auto inReach = [&](const Monster& monster) {
+        const int distance = gridDistance(monster.position, player_);
+        return distance <= reach && (distance <= 1 || hasLineOfSight(floor_, player_, monster.position));
+    };
+    if (id) {
+        Monster* target = monsterById(*id);
+        if (target == nullptr || !inReach(*target)) {
+            log_.add("That target is out of reach.");
+            return nullptr;
+        }
+        return target;
+    }
+    Monster* nearest = nullptr;
+    for (Monster& monster : monsters_) { // monsters_ is in id order, so ties go to the lowest id
+        if (inReach(monster)
+            && (nearest == nullptr
+                || gridDistance(monster.position, player_) < gridDistance(nearest->position, player_))) {
+            nearest = &monster;
+        }
+    }
+    if (nearest == nullptr) {
+        log_.add("There is nothing in reach to attack.");
+    }
+    return nearest;
+}
+
+void Game::handle(const OffHandAttackCommand& command)
+{
+    if (paused_ || !isPlayersTurn()) {
+        return;
+    }
+    if (const std::string problem = offHandAttackProblem(character_, content_.items); !problem.empty()) {
+        log_.add(problem);
+        return;
+    }
+    if (!attackedThisTurn_) {
+        log_.add("Attack with your main hand first; then your off hand can follow up.");
+        return;
+    }
+    if (Monster* target = attackTarget(command.target, Hand::Off)) {
+        playerAttack(*target, Hand::Off);
+    }
 }
 
 void Game::handle(const EndTurnCommand&)

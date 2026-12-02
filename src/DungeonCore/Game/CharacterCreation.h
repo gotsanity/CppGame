@@ -42,6 +42,8 @@ struct CreationView {
     AbilityScores scores;
     // The level-1 character the current choices make; set once both class and race are chosen.
     std::optional<PlayerCharacter> preview;
+    // The preview's starting gear by name: "Longsword, Chain Mail, Shield; pack: Light Crossbow, ..."
+    std::string previewGear;
 };
 
 } // namespace dungeon

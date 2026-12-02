@@ -35,22 +35,34 @@ const char* shortName(Ability ability)
     return "?";
 }
 
-// "d10 hit die; saves STR, CON; Longsword, Chain mail, Shield"
-std::string summarise(const ClassDefinition& definition)
+// "d10 hit die; saves STR, CON; Longsword, Chain Mail, Shield" (the gear it starts wearing)
+std::string summarise(const ClassDefinition& definition, const std::vector<ItemDefinition>& items)
 {
     std::string saves;
     for (const Ability save : definition.savingThrows) {
         saves += (saves.empty() ? "" : ", ") + std::string{shortName(save)};
     }
-    const StartingGear& gear = definition.startingGear;
-    std::string kit = gear.weapon.name;
-    if (gear.armour) {
-        kit += ", " + gear.armour->name;
-    }
-    if (gear.shield) {
-        kit += ", " + gear.shield->name;
+    std::string kit;
+    for (const std::size_t item : definition.startingGear.equipped) {
+        kit += (kit.empty() ? "" : ", ") + items[item].name;
     }
     return "d" + std::to_string(definition.hitDie) + " hit die; saves " + saves + "; " + kit;
+}
+
+// "Longsword, Chain Mail, Shield; pack: Light Crossbow, 20 x Crossbow Bolt"
+std::string describeGear(const StartingGear& gear, const std::vector<ItemDefinition>& items)
+{
+    std::string text;
+    for (const std::size_t item : gear.equipped) {
+        text += (text.empty() ? "" : ", ") + items[item].name;
+    }
+    std::string pack;
+    for (const StartingItem& carried : gear.items) {
+        pack += (pack.empty() ? "" : ", ")
+            + (carried.quantity > 1 ? std::to_string(carried.quantity) + " x " : std::string{})
+            + items[carried.item].name;
+    }
+    return pack.empty() ? text : text + "; pack: " + pack;
 }
 
 // "+2 CON, +1 WIS; speed 25; Dwarven Resilience: Resistant to poison."
@@ -93,7 +105,7 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content, StartCharac
         roll = rollAbilityScore(*random_);
     }
     for (const ClassDefinition& definition : content_.classes) {
-        creation.classes.push_back({definition.id, definition.name, summarise(definition)});
+        creation.classes.push_back({definition.id, definition.name, summarise(definition, content_.items)});
     }
     for (const RaceDefinition& definition : content_.races) {
         creation.races.push_back({definition.id, definition.name, summarise(definition)});
@@ -127,7 +139,10 @@ void Game::createCharacter(const CharacterChoice& choice)
     if (race == nullptr) {
         throw std::invalid_argument{"unknown race id: " + choice.raceId};
     }
-    setPlayerCharacter(buildCharacter(choice.rolledScores, *characterClass, *race));
+    setPlayerCharacter(outfitted(buildCharacter(choice.rolledScores, *characterClass, *race), *characterClass));
+    for (const StartingItem& carried : characterClass->startingGear.items) {
+        inventory_.add(Item{carried.item, carried.quantity}, content_.items[carried.item]);
+    }
     revealAroundPlayer(); // a larger reveal radius applies from where the player stands
     if (mode_ == GameMode::CharacterCreation) {
         creation_.reset();
@@ -162,8 +177,10 @@ void Game::updateCreationPreview()
     const ClassDefinition* characterClass = creation_->chosenClass ? findClass(*creation_->chosenClass) : nullptr;
     creation_->scores = race != nullptr ? applyRacialBonuses(rolled, *race) : rolled;
     creation_->preview.reset();
+    creation_->previewGear.clear();
     if (race != nullptr && characterClass != nullptr) {
-        creation_->preview = buildCharacter(rolled, *characterClass, *race);
+        creation_->preview = outfitted(buildCharacter(rolled, *characterClass, *race), *characterClass);
+        creation_->previewGear = describeGear(characterClass->startingGear, content_.items);
     }
 }
 

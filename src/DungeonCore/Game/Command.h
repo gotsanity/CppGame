@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Items/Equipment.h"
 #include "World/Direction.h"
 
 #include <optional>
@@ -65,6 +66,35 @@ struct DropItemCommand {
     int slot = 0;
 };
 
+// Wear or wield the item in inventory slot `slot`, in equipment slot `to` (by default the
+// item's usual slot: weapons in the main hand, shields in the off hand, rings in the first free
+// ring slot; name OffHand to hold a light weapon there). Whatever was in that slot goes back to
+// the pack. Refused, with a log line, when the item doesn't fit (Items/Equipment.h:
+// equipProblem). Free; in combat on your turn only, and armour can't be changed in a fight.
+struct EquipCommand {
+    int slot = 0;
+    std::optional<EquipmentSlot> to;
+};
+
+// Take off what is in equipment slot `slot` and put it in the pack (refused when the pack is
+// full). Free; in combat on your turn only, and not armour.
+struct UnequipCommand {
+    EquipmentSlot slot = EquipmentSlot::MainHand;
+};
+
+// Drop what is in equipment slot `slot` onto the player's square (it needs no room in the pack).
+// Free; in combat on your turn only, and not armour.
+struct DropEquippedCommand {
+    EquipmentSlot slot = EquipmentSlot::MainHand;
+};
+
+// Combat, on your turn, after attacking with your action: attack with the light weapon in your
+// off hand, spending your bonus action (5e two-weapon fighting: no ability modifier to damage).
+// `target` as for AttackCommand.
+struct OffHandAttackCommand {
+    std::optional<int> target;
+};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -77,6 +107,10 @@ using Command = std::variant<
     ConfirmCharacterCommand,
     PickUpCommand,
     UseItemCommand,
-    DropItemCommand>;
+    DropItemCommand,
+    EquipCommand,
+    UnequipCommand,
+    DropEquippedCommand,
+    OffHandAttackCommand>;
 
 } // namespace dungeon

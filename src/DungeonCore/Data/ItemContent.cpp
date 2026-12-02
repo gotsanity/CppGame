@@ -9,6 +9,85 @@ namespace dungeon {
 
 namespace {
 
+WeaponStats parseWeapon(const JsonFields& fields)
+{
+    WeaponStats weapon;
+    weapon.damage = fields.requiredDice("damage");
+    if (fields.has("properties")) {
+        const std::vector<std::string> properties = fields.requiredStringArray("properties");
+        for (std::size_t i = 0; i < properties.size(); ++i) {
+            const std::string& property = properties[i];
+            if (property == "finesse") {
+                weapon.finesse = true;
+            }
+            else if (property == "light") {
+                weapon.light = true;
+            }
+            else if (property == "heavy") {
+                weapon.heavy = true;
+            }
+            else if (property == "twoHanded") {
+                weapon.twoHanded = true;
+            }
+            else if (property == "reach") {
+                weapon.reach = true;
+            }
+            else {
+                fields.fail("properties[" + std::to_string(i) + "]",
+                    "unknown weapon property \"" + property
+                        + "\" (finesse, light, heavy, twoHanded or reach; versatile and ranged are sections)");
+            }
+        }
+    }
+    if (fields.has("versatile")) {
+        weapon.versatile = fields.requiredDice("versatile");
+    }
+    if (fields.has("ranged")) {
+        const JsonFields ranged = fields.requiredObject("ranged");
+        RangedStats stats;
+        stats.rangeFeet = ranged.requiredPositiveInt("range");
+        stats.ammo = ranged.requiredString("ammo");
+        weapon.ranged = stats;
+    }
+    if (weapon.twoHanded && weapon.light) {
+        fields.fail("properties", "a weapon can't be both light and twoHanded");
+    }
+    return weapon;
+}
+
+ArmourStats parseArmour(const JsonFields& fields, ItemKind kind)
+{
+    ArmourStats armour;
+    const std::string category = fields.requiredString("category");
+    if (category == "light") {
+        armour.category = ArmourCategory::Light;
+    }
+    else if (category == "medium") {
+        armour.category = ArmourCategory::Medium;
+    }
+    else if (category == "heavy") {
+        armour.category = ArmourCategory::Heavy;
+    }
+    else if (category == "shield") {
+        armour.category = ArmourCategory::Shield;
+    }
+    else {
+        fields.fail("category", "unknown armour category \"" + category + "\" (light, medium, heavy or shield)");
+    }
+    const bool shield = armour.category == ArmourCategory::Shield;
+    if (shield != (kind == ItemKind::Shield)) {
+        fields.fail("category", shield ? "only a \"shield\" item can have the shield category"
+                                       : "a \"shield\" item needs the shield category");
+    }
+    if (shield) {
+        armour.armourClass = fields.has("armourClassBonus") ? fields.requiredPositiveInt("armourClassBonus") : 2;
+    }
+    else {
+        armour.armourClass = fields.requiredPositiveInt("baseArmourClass");
+    }
+    return armour;
+}
+
 ItemDefinition parseItem(const JsonFields& fields)
 {
     ItemDefinition item;
@@ -41,8 +120,32 @@ ItemDefinition parseItem(const JsonFields& fields)
     if (item.kind == ItemKind::Consumable && !(item.effect && item.effect->heal)) {
         fields.fail("effect", "a consumable needs an effect (e.g. \"heal\": \"2d4+2\")");
     }
+    if (fields.has("weapon")) {
+        if (item.kind != ItemKind::Weapon) {
+            fields.fail("weapon", "only a \"weapon\" item can have weapon stats");
+        }
+        item.weapon = parseWeapon(fields.requiredObject("weapon"));
+    }
+    else if (item.kind == ItemKind::Weapon) {
+        item.weapon = WeaponStats{}; // improvised: 1d4, no properties
+    }
+    if (fields.has("armour")) {
+        if (item.kind != ItemKind::Armour && item.kind != ItemKind::Shield) {
+            fields.fail("armour", "only an \"armour\" or \"shield\" item can have armour stats");
+        }
+        item.armour = parseArmour(fields.requiredObject("armour"), item.kind);
+    }
+    else if (item.kind == ItemKind::Shield) {
+        item.armour = ArmourStats{ArmourCategory::Shield, 2};
+    }
+    else if (item.kind == ItemKind::Armour) {
+        fields.fail("armour", "an \"armour\" item needs armour stats (e.g. { \"category\": \"light\", "
+                              "\"baseArmourClass\": 11 })");
+    }
     return item;
 }
+
+} // namespace
 
 std::size_t itemIndex(const JsonFields& fields, std::string_view key, const std::vector<ItemDefinition>& items)
 {
@@ -54,6 +157,8 @@ std::size_t itemIndex(const JsonFields& fields, std::string_view key, const std:
     }
     return static_cast<std::size_t>(found - items.begin());
 }
+
+namespace {
 
 LootTable parseLootTable(const JsonFields& fields, const std::vector<ItemDefinition>& items)
 {
@@ -99,6 +204,18 @@ std::vector<ItemDefinition> parseItems(const JsonFields& fields)
             entry.fail("id", "duplicate item id \"" + item.id + "\"");
         }
         items.push_back(std::move(item));
+    }
+    // Ranged weapons name their ammunition by id: resolve it now every item is known.
+    const std::vector<JsonFields> entries = fields.requiredObjectArray("items");
+    for (std::size_t i = 0; i < items.size(); ++i) {
+        if (items[i].weapon && items[i].weapon->ranged) {
+            RangedStats& ranged = *items[i].weapon->ranged;
+            const JsonFields rangedFields = entries[i].requiredObject("weapon").requiredObject("ranged");
+            ranged.ammoItem = itemIndex(rangedFields, "ammo", items);
+            if (!items[ranged.ammoItem].stackable) {
+                rangedFields.fail("ammo", "ammunition must be a stackable item");
+            }
+        }
     }
     return items;
 }

@@ -18,14 +18,6 @@ std::string signedTerm(int value)
 
 } // namespace
 
-AttackProfile weaponAttack(const PlayerCharacter& character)
-{
-    const int modifier = abilityModifier(character.abilities, character.weapon.ability);
-    DiceExpression damage = character.weapon.damage;
-    damage.modifier += modifier;
-    return AttackProfile{modifier + character.proficiencyBonus, damage};
-}
-
 AttackProfile monsterAttack(const MonsterDefinition& definition)
 {
     return attackProfile(definition.attack);
@@ -40,6 +32,11 @@ AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass,
 {
     AttackResult result;
     result.natural = rollD20(random);
+    if (attacker.disadvantage) {
+        const int second = rollD20(random);
+        result.otherNatural = std::max(result.natural, second);
+        result.natural = std::min(result.natural, second);
+    }
     result.attackBonus = attacker.attackBonus;
     result.total = result.natural + attacker.attackBonus;
     result.targetArmourClass = targetArmourClass;
@@ -60,6 +57,9 @@ std::string describeAttack(std::string_view opening, const AttackResult& result)
 {
     std::string line = std::string{opening} + ": " + std::to_string(result.natural) + signedTerm(result.attackBonus)
         + " = " + std::to_string(result.total) + " vs AC " + std::to_string(result.targetArmourClass);
+    if (result.otherNatural) {
+        line += ", disadvantage (" + std::to_string(*result.otherNatural) + " dropped)";
+    }
     if (result.natural == naturalMiss) {
         line += ", natural 1";
     }

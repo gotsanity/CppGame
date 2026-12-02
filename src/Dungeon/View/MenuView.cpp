@@ -110,16 +110,7 @@ void drawCharacterCreation(console::ScreenBuffer& frame, const CreationView& cre
             "HP " + std::to_string(hero.maxHitPoints) + "   AC " + std::to_string(hero.armourClass) + "   Proficiency "
                 + signedNumber(hero.proficiencyBonus) + "   Speed " + std::to_string(hero.speed) + " ft",
             white);
-        std::string gear = hero.weapon.name + " (" + toString(hero.weapon.damage) + ")";
-        for (const std::string* worn : {&hero.armourName, &hero.offHandName}) {
-            if (!worn->empty()) {
-                gear += ", " + *worn;
-            }
-        }
-        for (const std::string& item : hero.pack) {
-            gear += ", " + item;
-        }
-        frame.text(4, 25, gear.substr(0, 112), grey);
+        frame.text(4, 25, creation.previewGear.substr(0, 112), grey);
         frame.text(4, 26, (hero.trait.name + ": " + hero.trait.description).substr(0, 112), grey);
     }
 

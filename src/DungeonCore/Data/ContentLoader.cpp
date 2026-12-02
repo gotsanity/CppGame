@@ -3,6 +3,7 @@
 #include "Data/ContentError.h"
 #include "Data/ItemContent.h"
 #include "Data/JsonFields.h"
+#include "Items/Equipment.h"
 #include "World/FloorGeneratorSelection.h"
 
 #include <algorithm>
@@ -378,39 +379,53 @@ AbilityScores parseAbilityBonuses(const JsonFields& fields)
     return AbilityScores{bonus("str"), bonus("dex"), bonus("con"), bonus("int"), bonus("wis"), bonus("cha")};
 }
 
-StartingGear parseStartingGear(const JsonFields& fields)
+// Every item id names an item in `items`; equipped items must each fit their default slot
+// beside the ones before them (Items/Equipment.h).
+StartingGear parseStartingGear(const JsonFields& fields, const std::vector<ItemDefinition>& items)
 {
     StartingGear gear;
-    const JsonFields weapon = fields.requiredObject("weapon");
-    gear.weapon.name = weapon.requiredString("name");
-    gear.weapon.damage = weapon.requiredDice("damage");
-    gear.weapon.ability = parseAbilityName(weapon, "ability", weapon.requiredString("ability"));
-
-    // Optional: no armour means AC 10 + DEX modifier.
-    if (fields.has("armour")) {
-        const JsonFields armour = fields.requiredObject("armour");
-        StartingArmour worn;
-        worn.name = armour.requiredString("name");
-        worn.baseArmourClass = armour.requiredPositiveInt("baseArmourClass");
-        // Optional: without a cap (light armour) the whole DEX modifier counts.
-        if (armour.has("maxDexterityBonus")) {
-            worn.maxDexterityBonus = armour.requiredInt("maxDexterityBonus");
-            if (*worn.maxDexterityBonus < 0) {
-                armour.fail("maxDexterityBonus",
-                    "must not be negative, got " + std::to_string(*worn.maxDexterityBonus));
+    if (fields.has("equip")) {
+        const std::vector<std::string> ids = fields.requiredStringArray("equip");
+        Equipment worn;
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            const std::string key = "equip[" + std::to_string(i) + "]";
+            const auto found = std::find_if(
+                items.begin(), items.end(), [&](const ItemDefinition& item) { return item.id == ids[i]; });
+            if (found == items.end()) {
+                fields.fail(key, "no item \"" + ids[i] + "\" in items.json");
             }
+            const std::optional<EquipmentSlot> slot = defaultSlotFor(*found, worn);
+            if (!slot) {
+                fields.fail(key, "the " + found->name + " can't be equipped");
+            }
+            if (worn.in(*slot)) {
+                fields.fail(key, "the " + std::string{nameOf(*slot)} + " slot is already taken");
+            }
+            if (const std::string problem = equipProblem(*found, *slot, worn, items); !problem.empty()) {
+                fields.fail(key, problem);
+            }
+            const auto index = static_cast<std::size_t>(found - items.begin());
+            worn.in(*slot) = Item{index, 1};
+            gear.equipped.push_back(index);
         }
-        gear.armour = worn;
     }
-    if (fields.has("shield")) {
-        const JsonFields shield = fields.requiredObject("shield");
-        gear.shield = StartingShield{shield.requiredString("name"), shield.requiredPositiveInt("armourClassBonus")};
+    if (fields.has("items")) {
+        for (const JsonFields& entry : fields.requiredObjectArray("items")) {
+            StartingItem carried;
+            carried.item = itemIndex(entry, "item", items);
+            if (entry.has("quantity")) {
+                carried.quantity = entry.requiredPositiveInt("quantity");
+                if (carried.quantity > 1 && !items[carried.item].stackable) {
+                    entry.fail("quantity", "must be 1 for an item that doesn't stack");
+                }
+            }
+            gear.items.push_back(carried);
+        }
     }
-    gear.items = fields.has("items") ? fields.requiredStringArray("items") : std::vector<std::string>{};
     return gear;
 }
 
-ClassDefinition parseClass(const JsonFields& fields)
+ClassDefinition parseClass(const JsonFields& fields, const std::vector<ItemDefinition>& items)
 {
     ClassDefinition definition;
     definition.id = fields.requiredString("id");
@@ -425,7 +440,7 @@ ClassDefinition parseClass(const JsonFields& fields)
         definition.savingThrows.push_back(
             parseAbilityName(fields, "savingThrows[" + std::to_string(i) + "]", saves[i]));
     }
-    definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"));
+    definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"), items);
     return definition;
 }
 
@@ -459,6 +474,14 @@ RaceDefinition parseRace(const JsonFields& fields)
     definition.speed = fields.requiredPositiveInt("speed");
     definition.abilityBonuses = parseAbilityBonuses(fields.requiredObject("abilityBonuses"));
     definition.trait = parseTrait(fields.requiredObject("trait"));
+    // Optional: "small" or "medium" (the default).
+    if (fields.has("size")) {
+        const std::string size = fields.requiredString("size");
+        if (size != "small" && size != "medium") {
+            fields.fail("size", "expected \"small\" or \"medium\", got \"" + size + "\"");
+        }
+        definition.small = size == "small";
+    }
     return definition;
 }
 
@@ -513,21 +536,23 @@ ContentSet loadContent(const ContentFiles& files)
         const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
         content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
     }
+    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
+    // (Items come first: class starting gear names them.)
+    if (const auto items = files.find(itemsFile); items != files.end()) {
+        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
+        content.items = parseItems(JsonFields{itemsJson, itemsFile});
+    }
     // Optional: without classes.json / races.json a game can't run character creation.
     if (const auto classes = files.find(classesFile); classes != files.end()) {
         const nlohmann::json classesJson = parseDataFile(classesFile, classes->second);
-        content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes", parseClass);
+        content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes",
+            [&](const JsonFields& fields) { return parseClass(fields, content.items); });
     }
     if (const auto races = files.find(racesFile); races != files.end()) {
         const nlohmann::json racesJson = parseDataFile(racesFile, races->second);
         content.races = parseDefinitions<RaceDefinition>(JsonFields{racesJson, racesFile}, "races", parseRace);
     }
 
-    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
-    if (const auto items = files.find(itemsFile); items != files.end()) {
-        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
-        content.items = parseItems(JsonFields{itemsJson, itemsFile});
-    }
     if (const auto loot = files.find(lootFile); loot != files.end()) {
         const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
         content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);

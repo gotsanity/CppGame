@@ -3,8 +3,7 @@
 #include "Core/Dice.h"
 #include "Core/RandomSource.h"
 #include "Data/MonsterDefinition.h"
-#include "Entities/PlayerCharacter.h"
-
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -15,11 +14,10 @@ namespace dungeon {
 struct AttackProfile {
     int attackBonus = 0;
     DiceExpression damage;
+    bool disadvantage = false; // roll two d20s and use the lower
 };
 
-// The player's attack with their weapon: d20 + the weapon's ability modifier + proficiency to
-// hit, weapon dice + the same modifier for damage.
-AttackProfile weaponAttack(const PlayerCharacter& character);
+// The player's attacks (weapon, ability, properties) are worked out in Combat/PlayerGear.h.
 // A monster's attack, straight from its stat block.
 AttackProfile monsterAttack(const MonsterDefinition& definition);
 // Any one monster attack (melee, ranged or spell), straight from its stat block.
@@ -29,7 +27,8 @@ AttackProfile attackProfile(const MonsterAttack& attack);
 // a natural 1 always misses, otherwise d20 + bonus >= AC hits. Damage is only rolled on a hit,
 // and is never below 0.
 struct AttackResult {
-    int natural = 0;
+    int natural = 0; // the d20 that counts (the lower one, with disadvantage)
+    std::optional<int> otherNatural; // with disadvantage: the d20 that didn't count
     int attackBonus = 0;
     int total = 0;
     int targetArmourClass = 0;

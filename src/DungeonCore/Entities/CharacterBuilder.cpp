@@ -32,21 +32,6 @@ AbilityScores applyRacialBonuses(const AbilityScores& rolled, const RaceDefiniti
     };
 }
 
-int startingArmourClass(const StartingGear& gear, int dexterityModifier)
-{
-    int armourClass = 10 + dexterityModifier;
-    if (gear.armour) {
-        const int dexterity = gear.armour->maxDexterityBonus
-            ? std::min(dexterityModifier, *gear.armour->maxDexterityBonus)
-            : dexterityModifier;
-        armourClass = gear.armour->baseArmourClass + dexterity;
-    }
-    if (gear.shield) {
-        armourClass += gear.shield->armourClassBonus;
-    }
-    return armourClass;
-}
-
 PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinition& characterClass,
     const RaceDefinition& race)
 {
@@ -63,15 +48,11 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
         std::max(1, characterClass.hitDie + abilityModifier(character.abilities, Ability::Constitution));
     character.hitPoints = character.maxHitPoints;
 
-    const StartingGear& gear = characterClass.startingGear;
-    character.armourClass =
-        startingArmourClass(gear, abilityModifier(character.abilities, Ability::Dexterity));
-    character.weapon = gear.weapon;
-    character.armourName = gear.armour ? gear.armour->name : "";
-    character.offHandName = gear.shield ? gear.shield->name : "";
-    character.pack = gear.items;
+    // Unarmoured until the class's starting gear is put on (Game does that, from items.json).
+    character.armourClass = character.unarmouredArmourClass + abilityModifier(character.abilities, Ability::Dexterity);
 
     character.speed = race.speed;
+    character.small = race.small;
     character.trait = race.trait;
     character.savingThrowProficiencies = characterClass.savingThrows;
     return character;

@@ -1,35 +1,26 @@
 #pragma once
 
 #include "Core/Abilities.h"
-#include "Entities/PlayerCharacter.h"
 
-#include <optional>
+#include <cstddef>
 #include <string>
 #include <vector>
 
 namespace dungeon {
 
-// Body armour as a class starts with it. AC = baseArmourClass + DEX modifier, capped at
-// maxDexterityBonus when there is one (5e: light armour has no cap, medium caps at +2, heavy
-// armour ignores DEX, i.e. a cap of 0).
-struct StartingArmour {
-    std::string name;
-    int baseArmourClass = 10;
-    std::optional<int> maxDexterityBonus;
+// Some of one item a class starts with in its pack.
+struct StartingItem {
+    std::size_t item = 0; // index into ContentSet::items
+    int quantity = 1;
 };
 
-struct StartingShield {
-    std::string name = "Shield";
-    int armourClassBonus = 2;
-};
-
-// What a class starts with (classes.json "startingGear"). Kept as plain data so the items
-// ticket can map each piece onto a real item definition.
+// What a class starts with (classes.json "startingGear"), as real items from items.json:
+//   "startingGear": { "equip": ["longsword", "chain-mail", "shield"],
+//                     "items": [ { "item": "crossbow-bolt", "quantity": 20 }, ... ] }
 struct StartingGear {
-    Weapon weapon;
-    std::optional<StartingArmour> armour; // none: AC 10 + DEX modifier
-    std::optional<StartingShield> shield;
-    std::vector<std::string> items; // everything else carried (packs, tools, spellbook, ...)
+    // Worn and wielded from the start, each in its default slot (Items/Equipment.h), in order.
+    std::vector<std::size_t> equipped; // indices into ContentSet::items
+    std::vector<StartingItem> items;   // carried in the inventory
 };
 
 // One playable class from classes.json.
