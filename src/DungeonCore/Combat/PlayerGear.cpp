@@ -85,6 +85,7 @@ PlayerWeaponAttack playerWeaponAttack(
     }
     attack.profile.attackBonus = modifier + character.proficiencyBonus;
     attack.profile.rerollNaturalOnes = character.trait.rerollNaturalOnes; // Halfling Lucky
+    // Two-weapon fighting: the off hand adds no positive modifier to damage (a negative one counts).
     damage.modifier += hand == Hand::Off ? std::min(modifier, 0) : modifier;
     attack.profile.damage = damage;
     return attack;
