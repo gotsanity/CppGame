@@ -205,6 +205,9 @@ private:
     int addFloorItem(Position position, const Item& item, int gold = 0);
     std::vector<FloorItemView> floorItemViews() const;
     std::vector<InventorySlotView> inventoryView() const;
+    // Dead mode: the run as the graveyard records it; otherwise empty. Game writes no files: the
+    // executable passes this to the graveyard (Graveyard/GraveyardRecorder.h).
+    std::optional<RunRecord> finishedRun() const;
     // Merchant (Items/Merchant.h): the orchestration is in GameMerchant.cpp.
     // On a merchant floor, puts the merchant in a region chosen from the floor seed.
     void placeMerchantOnFloor(std::uint64_t floorSeed, Position start, Position downStair);

@@ -283,7 +283,10 @@ void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, con
         console::colour::white);
     centred(middle - 1, "Level " + std::to_string(snapshot.stats.level) + "   Gold " + std::to_string(snapshot.stats.gold),
         console::colour::grey);
-    centred(middle + 1, "Esc: quit", console::colour::darkGrey);
+    if (snapshot.seed) {
+        centred(middle, "Seed " + std::to_string(*snapshot.seed), console::colour::darkGrey);
+    }
+    centred(middle + 2, "Your run is in the graveyard.   Esc: back to the title", console::colour::darkGrey);
     drawLog(frame, messages);
 }
 

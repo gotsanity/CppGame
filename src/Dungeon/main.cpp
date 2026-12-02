@@ -10,6 +10,8 @@
 #include "Display/ScreenLayout.h"
 #include "Game/Game.h"
 #include "Game/Settings.h"
+#include "Graveyard/Graveyard.h"
+#include "Graveyard/GraveyardRecorder.h"
 #include "Input/KeyboardInput.h"
 #include "Input/MenuInput.h"
 #include "View/GameView.h"
@@ -43,38 +45,97 @@ std::uint64_t freshSeed()
     return static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
 }
 
-// The game data lives in data\ next to Dungeon.exe (the build copies the repo's data\ there).
-std::filesystem::path dataDirectory()
+// The folder Dungeon.exe is in (the working directory if that can't be found).
+std::filesystem::path exeDirectory()
 {
     std::wstring path(MAX_PATH, L'\0');
     while (true) {
         const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
         if (length == 0) {
-            return "data"; // fall back to the working directory
+            return "."; // fall back to the working directory
         }
         if (length < path.size()) {
             path.resize(length);
-            return std::filesystem::path{path}.parent_path() / "data";
+            return std::filesystem::path{path}.parent_path();
         }
         path.resize(path.size() * 2);
     }
 }
 
-// The title screen's state: the plain menu, or a seed being typed.
+// The game data lives in data\ next to Dungeon.exe (the build copies the repo's data\ there).
+std::filesystem::path dataDirectory()
+{
+    return exeDirectory() / "data";
+}
+
+// Finished runs are appended to graveyard.jsonl next to Dungeon.exe.
+std::filesystem::path graveyardPath()
+{
+    return exeDirectory() / "graveyard.jsonl";
+}
+
+// The graveyard view's contents, read from the file each time the view is opened.
+struct GraveyardScreen {
+    std::vector<dungeon::RunRecord> ranked;
+    std::vector<std::string> notes;
+};
+
+// The title screen's state: the plain menu, a seed being typed, or the graveyard.
 struct Title {
     std::optional<std::string> seedEntry;
+    std::optional<GraveyardScreen> graveyard;
+    std::string graveyardError; // set if a run couldn't be written to the graveyard
 };
+
+// Appends the run to the graveyard once it has ended (the recorder writes it only once). A write
+// failure is remembered for the graveyard view and stops further attempts for this run.
+void recordIfFinished(std::optional<dungeon::GraveyardRecorder>& recorder, const dungeon::Snapshot& snapshot,
+    Title& title)
+{
+    if (!recorder) {
+        return;
+    }
+    try {
+        recorder->recordIfFinished(snapshot);
+    }
+    catch (const std::exception& error) {
+        title.graveyardError = error.what();
+        recorder.reset();
+    }
+}
+
+GraveyardScreen openGraveyard(const std::string& writeError)
+{
+    dungeon::GraveyardContents contents = dungeon::readGraveyard(graveyardPath());
+    GraveyardScreen screen{dungeon::rankHighScores(std::move(contents.records)), std::move(contents.notes)};
+    if (!writeError.empty()) {
+        screen.notes.insert(screen.notes.begin(), writeError);
+    }
+    return screen;
+}
 
 // One title-screen key. Returns the seed to start a run with, once one is chosen.
 std::optional<std::uint64_t> handleTitleKey(Title& title, int key, bool& quit)
 {
     using dungeon::input::MenuInput;
+    if (title.graveyard && !title.seedEntry) {
+        if (key == 'S') {
+            title.seedEntry.emplace();
+        }
+        if (key == MenuInput::escape) {
+            title.graveyard.reset();
+        }
+        return std::nullopt;
+    }
     if (!title.seedEntry) {
         if (key == 'N') {
             return freshSeed();
         }
         if (key == 'S') {
             title.seedEntry.emplace();
+        }
+        if (key == 'G') {
+            title.graveyard = openGraveyard(title.graveyardError);
         }
         if (key == MenuInput::escape) {
             quit = true;
@@ -210,6 +271,7 @@ void run()
     std::optional<dungeon::input::KeyboardInput> input; // made fresh when a run's character is done
     Title title;
     std::optional<dungeon::Game> game; // empty on the title screen
+    std::optional<dungeon::GraveyardRecorder> recorder; // the current run's; empty on the title screen
     std::uint64_t seed = 0;
     bool quit = false;
 
@@ -227,6 +289,8 @@ void run()
                     seed = *chosen;
                     game.emplace(std::make_unique<dungeon::SeededRandom>(seed), content,
                         dungeon::StartCharacterCreation{});
+                    recorder.emplace(graveyardPath());
+                    title.graveyard.reset();
                     break;
                 }
             }
@@ -263,18 +327,31 @@ void run()
             for (const int key : menuKeys) {
                 handleAbilityPromptKey(key, abilityPrompt, *game);
             }
+            recordIfFinished(recorder, game->snapshot(), title); // before Esc can end a fatal frame
             if (input->quitRequested()) {
-                break;
+                if (game->snapshot().mode != dungeon::GameMode::Dead) {
+                    break;
+                }
+                // After death (the run is already in the graveyard), Esc goes back to the title.
+                game.reset();
+                input.reset();
+                recorder.reset();
             }
         }
 
         if (now >= nextTick) {
             if (!game) {
-                dungeon::view::drawTitle(frame, title.seedEntry);
+                if (title.graveyard && !title.seedEntry) {
+                    dungeon::view::drawGraveyard(frame, title.graveyard->ranked, title.graveyard->notes);
+                }
+                else {
+                    dungeon::view::drawTitle(frame, title.seedEntry);
+                }
             }
             else {
                 game->advanceTicks(1);
                 const dungeon::Snapshot snapshot = game->snapshot();
+                recordIfFinished(recorder, snapshot, title);
                 if (snapshot.creation) {
                     dungeon::view::drawCharacterCreation(frame, *snapshot.creation, seed, game->messages());
                 }
