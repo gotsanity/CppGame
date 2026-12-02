@@ -24,6 +24,9 @@ struct Settings {
     int chordWindowMs = 60;
     // Each monster takes a wander step on its own timer, re-rolled in this range.
     MillisecondRange monsterWanderIntervalMs{500, 1000};
+    // Outside rooms (corridors, caves) the player reveals every square within this many squares
+    // (Euclidean). A character may override it (Elf Keen Senses: 5); see Game::setPlayerRevealRadius.
+    int revealRadius = 3;
 
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;
