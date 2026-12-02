@@ -42,6 +42,10 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
         pollShopScreen(commands);
         return commands;
     }
+    if (targeting_) {
+        pollTargeting(commands);
+        return commands;
+    }
     if (movementSuspended_) {
         // Back from the inventory screen: resolve whatever WASD keys are held afresh.
         movementSuspended_ = false;
@@ -75,13 +79,13 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
         commands.emplace_back(ShortRestCommand{}); // the facade decides whether resting is allowed
     }
     if (pressed(attack_)) {
-        commands.emplace_back(AttackCommand{});
+        commands.emplace_back(TargetAttackCommand{}); // asks for a target when there is a choice
     }
     if (pressed(endTurn_)) {
         commands.emplace_back(EndTurnCommand{});
     }
     if (pressed(bonusAttack_)) {
-        commands.emplace_back(OffHandAttackCommand{});
+        commands.emplace_back(TargetAttackCommand{Hand::Off});
     }
     if (pressed(secondWind_)) {
         commands.emplace_back(SecondWindCommand{});
@@ -152,6 +156,26 @@ void KeyboardInput::pollShopScreen(std::vector<Command>& commands)
     if (wasPressed(use_)) {
         shopKeys_.push_back(ShopKey::Confirm);
     }
+}
+
+void KeyboardInput::pollTargeting(std::vector<Command>& commands)
+{
+    suspendMovement(commands);
+    if (wasPressed(tab_)) {
+        const bool shift = isDown(0x10); // VK_SHIFT
+        commands.emplace_back(shift ? Command{PreviousTargetCommand{}} : Command{NextTargetCommand{}});
+    }
+    if (wasPressed(enter_)) {
+        commands.emplace_back(ConfirmTargetCommand{});
+    }
+    if (wasPressed(escape_)) {
+        commands.emplace_back(CancelTargetingCommand{});
+    }
+    const bool pauseDown = isDown(pause_.virtualKey);
+    if (pauseDown && !pause_.down) {
+        commands.emplace_back(PauseCommand{});
+    }
+    pause_.down = pauseDown;
 }
 
 void KeyboardInput::pollInventoryScreen(std::vector<Command>& commands)

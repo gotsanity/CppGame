@@ -277,6 +277,7 @@ void Game::playerAttack(Monster& target, Hand hand)
     if (hand == Hand::Main) {
         attackedThisTurn_ = true;
     }
+    lastTargetId_ = target.id; // targeting preselects it next time (GameTargeting.cpp)
     // Extra Attack: the Attack action may make several attacks. Once the target is dead, the rest
     // go to the nearest monster in reach that is in the fight, if there is one.
     const int attacks = hand == Hand::Main ? attacksPerAttackAction(character_) : 1;
