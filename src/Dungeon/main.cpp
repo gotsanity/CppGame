@@ -1,5 +1,6 @@
-// Dungeon: the console executable. Owns the Win32 renderer, keyboard input and the fixed-rate
-// main loop. It turns keys into commands and draws the Game facade's snapshot; no game rules here.
+// Dungeon: the console executable. Owns the Win32 renderer, keyboard input, the fixed-rate main
+// loop, and the title screen with seed entry. It turns keys into commands and draws the Game
+// facade's snapshot; no game rules here.
 
 #include "Console/ConsoleRenderer.h"
 #include "Console/ScreenBuffer.h"
@@ -10,18 +11,23 @@
 #include "Game/Game.h"
 #include "Game/Settings.h"
 #include "Input/KeyboardInput.h"
+#include "Input/MenuInput.h"
 #include "View/GameView.h"
+#include "View/MenuView.h"
 
 #include <algorithm>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 #include <thread>
 #include <utility>
+#include <vector>
 
 #include <windows.h>
 
@@ -54,6 +60,66 @@ std::filesystem::path dataDirectory()
     }
 }
 
+// The title screen's state: the plain menu, or a seed being typed.
+struct Title {
+    std::optional<std::string> seedEntry;
+};
+
+// One title-screen key. Returns the seed to start a run with, once one is chosen.
+std::optional<std::uint64_t> handleTitleKey(Title& title, int key, bool& quit)
+{
+    using dungeon::input::MenuInput;
+    if (!title.seedEntry) {
+        if (key == 'N') {
+            return freshSeed();
+        }
+        if (key == 'S') {
+            title.seedEntry.emplace();
+        }
+        if (key == MenuInput::escape) {
+            quit = true;
+        }
+        return std::nullopt;
+    }
+    std::string& digits = *title.seedEntry;
+    constexpr std::size_t maxDigits = 19; // always fits in 64 bits
+    if (key >= '0' && key <= '9' && digits.size() < maxDigits) {
+        digits.push_back(static_cast<char>(key));
+    }
+    else if (key == MenuInput::backspace && !digits.empty()) {
+        digits.pop_back();
+    }
+    else if (key == MenuInput::escape) {
+        title.seedEntry.reset();
+    }
+    else if (key == MenuInput::enter) {
+        const std::uint64_t seed = digits.empty() ? freshSeed() : std::stoull(digits);
+        title.seedEntry.reset();
+        return seed;
+    }
+    return std::nullopt;
+}
+
+// One character-creation key: 1-9 pick a class, A-Z a race (in the order listed), Enter
+// confirms. Returns false if the player backs out to the title.
+bool handleCreationKey(dungeon::Game& game, const dungeon::CreationView& creation, int key)
+{
+    using dungeon::input::MenuInput;
+    if (key == MenuInput::escape) {
+        return false;
+    }
+    if (key == MenuInput::enter) {
+        game.submit(dungeon::ConfirmCharacterCommand{});
+    }
+    else if (key >= '1' && key <= '9' && static_cast<std::size_t>(key - '1') < creation.classes.size()) {
+        game.submit(dungeon::ChooseClassCommand{creation.classes[static_cast<std::size_t>(key - '1')].id});
+    }
+    else if (key >= 'A' && key <= 'Z' && static_cast<std::size_t>(key - 'A') < creation.races.size()) {
+        game.submit(dungeon::ChooseRaceCommand{creation.races[static_cast<std::size_t>(key - 'A')].id});
+    }
+    return true;
+}
+
 // The inventory screen's keys: move the cursor, or use/drop the slot under it.
 void handleInventoryKey(dungeon::input::InventoryKey key, dungeon::view::InventoryScreen& screen, dungeon::Game& game)
 {
@@ -73,39 +139,82 @@ void run()
     using clock = std::chrono::steady_clock;
 
     // Loaded before the renderer takes over the console, so a ContentError prints readably.
-    dungeon::ContentSet content = dungeon::loadContentDirectory(dataDirectory());
+    const dungeon::ContentSet content = dungeon::loadContentDirectory(dataDirectory());
     const dungeon::Settings settings = content.settings;
     const std::chrono::nanoseconds tickLength = std::chrono::seconds{1} / settings.ticksPerSecond;
     // If the loop falls this far behind (e.g. the window was dragged), resync instead of catching up.
     const std::chrono::nanoseconds maxLag = tickLength * 5;
 
-    dungeon::Game game{std::make_unique<dungeon::SeededRandom>(freshSeed()), std::move(content)};
     dungeon::console::ConsoleRenderer renderer{screenWidth, screenHeight};
     dungeon::console::ScreenBuffer frame{screenWidth, screenHeight};
-    dungeon::input::KeyboardInput input{std::chrono::milliseconds{settings.chordWindowMs}};
+    dungeon::input::MenuInput menuInput;
+    std::optional<dungeon::input::KeyboardInput> input; // made fresh when a run's character is done
+    Title title;
+    std::optional<dungeon::Game> game; // empty on the title screen
+    std::uint64_t seed = 0;
+    bool quit = false;
 
     dungeon::view::InventoryScreen inventory;
 
     auto nextTick = clock::now();
-    while (true) {
+    while (!quit) {
         auto now = clock::now();
-        for (const dungeon::Command& command : input.poll(now)) {
-            game.submit(command);
+        const std::vector<int> menuKeys = menuInput.poll(); // polled every pass so presses stay edges
+        if (!game) {
+            for (const int key : menuKeys) {
+                if (const std::optional<std::uint64_t> chosen = handleTitleKey(title, key, quit)) {
+                    seed = *chosen;
+                    game.emplace(std::make_unique<dungeon::SeededRandom>(seed), content,
+                        dungeon::StartCharacterCreation{});
+                    break;
+                }
+            }
         }
-        for (const dungeon::input::InventoryKey key : input.inventoryKeys()) {
-            handleInventoryKey(key, inventory, game);
+        else if (!input) {
+            // Character creation.
+            for (const int key : menuKeys) {
+                const dungeon::Snapshot snapshot = game->snapshot();
+                if (!snapshot.creation) {
+                    break; // confirmed: the run has begun
+                }
+                if (!handleCreationKey(*game, *snapshot.creation, key)) {
+                    game.reset();
+                    break;
+                }
+            }
+            if (game && game->snapshot().mode != dungeon::GameMode::CharacterCreation) {
+                input.emplace(std::chrono::milliseconds{settings.chordWindowMs});
+                inventory = {};
+            }
         }
-        input.setInventoryOpen(inventory.open);
-        if (input.quitRequested()) {
-            break;
+        else {
+            for (const dungeon::Command& command : input->poll(now)) {
+                game->submit(command);
+            }
+            for (const dungeon::input::InventoryKey key : input->inventoryKeys()) {
+                handleInventoryKey(key, inventory, *game);
+            }
+            input->setInventoryOpen(inventory.open);
+            if (input->quitRequested()) {
+                break;
+            }
         }
 
         if (now >= nextTick) {
-            game.advanceTicks(1);
-
-            const dungeon::Snapshot snapshot = game.snapshot();
-            inventory.clampTo(static_cast<int>(snapshot.inventory.size()));
-            dungeon::view::drawGame(frame, snapshot, game.messages(), inventory);
+            if (!game) {
+                dungeon::view::drawTitle(frame, title.seedEntry);
+            }
+            else {
+                game->advanceTicks(1);
+                const dungeon::Snapshot snapshot = game->snapshot();
+                if (snapshot.creation) {
+                    dungeon::view::drawCharacterCreation(frame, *snapshot.creation, seed, game->messages());
+                }
+                else {
+                    inventory.clampTo(static_cast<int>(snapshot.inventory.size()));
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory);
+                }
+            }
             renderer.present(frame);
 
             nextTick += tickLength;

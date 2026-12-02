@@ -3,6 +3,7 @@
 #include "World/Direction.h"
 
 #include <optional>
+#include <string>
 #include <variant>
 
 namespace dungeon {
@@ -37,6 +38,17 @@ struct AttackCommand {
 // Combat, on your turn: end it, giving up whatever movement and actions are left.
 struct EndTurnCommand {};
 
+// Character creation: pick a class / race by id (CreationOption::id). Picking again changes it.
+struct ChooseClassCommand {
+    std::string classId;
+};
+struct ChooseRaceCommand {
+    std::string raceId;
+};
+// Character creation: accept the rolls and choices and start exploring. Refused (with a log
+// line) until both a class and a race are chosen.
+struct ConfirmCharacterCommand {};
+
 // Pick up everything on the player's square (walking onto items picks them up as well).
 // Free, in combat too. Gold goes to the purse; items that need a slot when all 20 are taken
 // stay on the floor.
@@ -60,6 +72,9 @@ using Command = std::variant<
     DescendCommand,
     AttackCommand,
     EndTurnCommand,
+    ChooseClassCommand,
+    ChooseRaceCommand,
+    ConfirmCharacterCommand,
     PickUpCommand,
     UseItemCommand,
     DropItemCommand>;

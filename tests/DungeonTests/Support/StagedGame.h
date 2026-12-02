@@ -152,7 +152,9 @@ struct StagedOptions {
     StagedLayout layout = StagedLayout::OneRoom;
     int monstersPerFloor = 0; // random monsters on every floor, besides those drawn on the map
     std::uint64_t seed = 42;
-    ContentFiles extraFiles; // more data files besides config/monsters (e.g. items.json, loot.json)
+    // More data files besides config/monsters (e.g. classes.json and races.json, to give the
+    // player a real character with Game::createCharacter; items.json, loot.json).
+    ContentFiles extraFiles;
 };
 
 // Builds a Game drawing from `random` on the staged map (every floor, at every depth, is this

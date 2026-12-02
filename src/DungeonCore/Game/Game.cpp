@@ -169,6 +169,13 @@ void Game::wander(Monster& monster)
 
 void Game::submit(const Command& command)
 {
+    // During character creation only the creation commands do anything, and only then.
+    const bool creationCommand = std::holds_alternative<ChooseClassCommand>(command)
+        || std::holds_alternative<ChooseRaceCommand>(command)
+        || std::holds_alternative<ConfirmCharacterCommand>(command);
+    if (creationCommand != (mode_ == GameMode::CharacterCreation)) {
+        return;
+    }
     std::visit([this](const auto& concrete) { handle(concrete); }, command);
 }
 
@@ -198,6 +205,9 @@ void Game::advanceOneTick()
 void Game::setPlayerCharacter(const PlayerCharacter& character)
 {
     character_ = character;
+    if (character_.trait.revealRadius) {
+        setPlayerRevealRadius(*character_.trait.revealRadius);
+    }
 }
 
 void Game::setPlayerRevealRadius(int radius)
@@ -237,9 +247,17 @@ Snapshot Game::snapshot() const
     stats.hp = character_.hitPoints;
     stats.maxHp = character_.maxHitPoints;
     stats.armourClass = character_.armourClass;
-    if (!stats.equipment.empty()) {
-        stats.equipment.front().item = character_.weapon.name; // the main hand
+    if (stats.equipment.size() >= 3) {
+        stats.equipment[0].item = character_.weapon.name; // main hand
+        stats.equipment[1].item = character_.offHandName;
+        stats.equipment[2].item = character_.armourName;
     }
+    stats.className = character_.className;
+    stats.raceName = character_.raceName;
+    stats.traitName = character_.trait.name;
+    stats.abilities = character_.abilities;
+    stats.proficiencyBonus = character_.proficiencyBonus;
+    stats.level = character_.level;
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {
@@ -251,7 +269,7 @@ Snapshot Game::snapshot() const
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
     return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
-        killer_, floorItemViews(), inventoryView()};
+        killer_, creation_, floorItemViews(), inventoryView()};
 }
 
 void Game::handle(const MoveCommand& command)

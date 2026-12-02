@@ -137,6 +137,9 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
     const WORD value = console::colour::white;
     int row = 0;
 
+    if (!stats.className.empty()) {
+        textIn(frame, area, row++, stats.raceName + " " + stats.className, console::colour::yellow);
+    }
     textIn(frame, area, row++, "HP    " + std::to_string(stats.hp) + " / " + std::to_string(stats.maxHp), value);
     textIn(frame, area, row++, "AC    " + std::to_string(stats.armourClass), value);
     textIn(frame, area, row++, "Level " + std::to_string(stats.level), value);

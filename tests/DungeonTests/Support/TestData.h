@@ -1,6 +1,9 @@
 #pragma once
 
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <string_view>
 
 namespace dungeon::test {
@@ -25,6 +28,13 @@ inline std::filesystem::path fixtureDirectory(std::string_view name)
 inline std::filesystem::path shippedGameDataDirectory()
 {
     return testExecutableDirectory() / "testdata" / "game";
+}
+
+// The text of one fixture file, e.g. fixtureFile("characters", "races.json").
+inline std::string fixtureFile(std::string_view fixture, std::string_view file)
+{
+    std::ifstream stream{fixtureDirectory(fixture) / file, std::ios::binary};
+    return std::string{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
 }
 
 } // namespace dungeon::test
