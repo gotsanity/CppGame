@@ -1,0 +1,7 @@
+{
+  "ticksPerSecond": 20,
+  "moveIntervalMs": 150,
+  "chordWindowMs": 60,
+  "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
+  "revealRadius": 3
+}

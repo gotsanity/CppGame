@@ -2,8 +2,10 @@
 
 #include "Core/Abilities.h"
 #include "Core/Dice.h"
+#include "Entities/RacialTrait.h"
 
 #include <string>
+#include <vector>
 
 namespace dungeon {
 
@@ -26,6 +28,19 @@ struct PlayerCharacter {
     int armourClass = 10;
     int speed = 30; // feet per turn; 5 ft = one square
     Weapon weapon;
+
+    // Who the character is (set by character creation; the placeholder leaves them empty).
+    std::string className; // e.g. "Fighter"
+    std::string raceName;  // e.g. "Elf"
+    int level = 1;
+    int hitDie = 10; // sides of the class's hit die (levelling and short rests roll it)
+    std::vector<Ability> savingThrowProficiencies;
+    RacialTrait trait;
+    // What else is worn, by name, for the stats panel (empty: nothing). The items ticket
+    // replaces these with real equipment.
+    std::string armourName;
+    std::string offHandName;
+    std::vector<std::string> pack; // other starting gear
 };
 
 // A stand-in level-1 fighter until character creation exists: STR 16, DEX 14, CON 14, 12 HP,

@@ -124,6 +124,18 @@ std::string JsonFields::requiredString(std::string_view key) const
     return text;
 }
 
+std::string JsonFields::requiredStringOrInt(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (value.is_number_integer()) {
+        return value.dump();
+    }
+    if (!value.is_string()) {
+        fail(key, "expected a string or an integer, got " + describeType(value));
+    }
+    return requiredString(key);
+}
+
 char JsonFields::requiredChar(std::string_view key) const
 {
     const nlohmann::json& value = required(key);
@@ -165,6 +177,27 @@ std::vector<JsonFields> JsonFields::requiredObjectArray(std::string_view key) co
             fail(element, "expected an object, got " + describeType(value[i]));
         }
         elements.emplace_back(value[i], file_, pathOf(element));
+    }
+    return elements;
+}
+
+std::vector<std::string> JsonFields::requiredStringArray(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_array()) {
+        fail(key, "expected an array, got " + describeType(value));
+    }
+    std::vector<std::string> elements;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const std::string element = std::string{key} + "[" + std::to_string(i) + "]";
+        if (!value[i].is_string()) {
+            fail(element, "expected a string, got " + describeType(value[i]));
+        }
+        std::string text = value[i].get<std::string>();
+        if (text.empty()) {
+            fail(element, "must not be empty");
+        }
+        elements.push_back(std::move(text));
     }
     return elements;
 }

@@ -9,7 +9,9 @@
 #include <fstream>
 #include <iterator>
 #include <span>
+#include <string_view>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -20,6 +22,8 @@ namespace {
 
 constexpr const char* configFile = "config.json";
 constexpr const char* monstersFile = "monsters.json";
+constexpr const char* classesFile = "classes.json";
+constexpr const char* racesFile = "races.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
 constexpr const char* merchantFile = "merchant.json";
@@ -150,6 +154,37 @@ MillisecondRange parseWanderInterval(const JsonFields& wander)
     return range;
 }
 
+int requiredNonNegativeInt(const JsonFields& fields, std::string_view key)
+{
+    const int value = fields.requiredInt(key);
+    if (value < 0) {
+        fields.fail(key, "must not be negative, got " + std::to_string(value));
+    }
+    return value;
+}
+
+MonsterAiSettings parseMonsterAiSettings(const JsonFields& fields)
+{
+    MonsterAiSettings ai;
+    ai.keepDistance = fields.requiredPositiveInt("keepDistance");
+    ai.fleeBelowPercent = fields.requiredInt("fleeBelowPercent");
+    if (ai.fleeBelowPercent < 0 || ai.fleeBelowPercent > 100) {
+        fields.fail("fleeBelowPercent", "must be between 0 and 100, got " + std::to_string(ai.fleeBelowPercent));
+    }
+    return ai;
+}
+
+MonsterScalingSettings parseMonsterScalingSettings(const JsonFields& fields)
+{
+    MonsterScalingSettings scaling;
+    scaling.depthsPerChallengeRating = fields.requiredPositiveInt("depthsPerChallengeRating");
+    scaling.boostEveryFloors = fields.requiredPositiveInt("boostEveryFloors");
+    scaling.hitPointsPerBoost = requiredNonNegativeInt(fields, "hitPointsPerBoost");
+    scaling.toHitPerBoost = requiredNonNegativeInt(fields, "toHitPerBoost");
+    scaling.armourClassPerBoost = requiredNonNegativeInt(fields, "armourClassPerBoost");
+    return scaling;
+}
+
 Settings parseSettings(const JsonFields& fields)
 {
     Settings settings;
@@ -170,6 +205,14 @@ Settings parseSettings(const JsonFields& fields)
     // Optional: without it the default radius (3) applies.
     if (fields.has("revealRadius")) {
         settings.revealRadius = fields.requiredPositiveInt("revealRadius");
+    }
+
+    // Optional: without them the MonsterAiSettings / MonsterScalingSettings defaults apply.
+    if (fields.has("monsterAi")) {
+        settings.monsterAi = parseMonsterAiSettings(fields.requiredObject("monsterAi"));
+    }
+    if (fields.has("monsterScaling")) {
+        settings.monsterScaling = parseMonsterScalingSettings(fields.requiredObject("monsterScaling"));
     }
 
     // Optional: without a "floor" section the FloorSettings defaults apply.
@@ -206,6 +249,50 @@ AbilityScores parseAbilities(const JsonFields& fields)
     return scores;
 }
 
+MonsterAttack parseMonsterAttack(const JsonFields& fields)
+{
+    MonsterAttack attack;
+    attack.name = fields.requiredString("name");
+    attack.toHit = fields.requiredInt("toHit");
+    attack.damage = fields.requiredDice("damage");
+    return attack;
+}
+
+// A ranged attack or spell: a melee attack's fields plus "range", its 5e normal range in feet.
+MonsterAttack parseRangedAttack(const JsonFields& fields)
+{
+    MonsterAttack attack = parseMonsterAttack(fields);
+    const int feet = fields.requiredInt("range");
+    constexpr int feetPerSquare = 5;
+    if (feet < 2 * feetPerSquare || feet % feetPerSquare != 0) {
+        fields.fail("range", "must be a multiple of 5 feet, at least 10, got " + std::to_string(feet));
+    }
+    attack.range = feet / feetPerSquare;
+    return attack;
+}
+
+// "1/8", "1/4", "1/2", or a whole number (as a string or an integer) from 0 to 30.
+ChallengeRating parseChallengeRating(const JsonFields& fields, std::string_view key)
+{
+    const std::string text = fields.requiredStringOrInt(key);
+    if (text == "1/8") {
+        return ChallengeRating{1};
+    }
+    if (text == "1/4") {
+        return ChallengeRating{2};
+    }
+    if (text == "1/2") {
+        return ChallengeRating{4};
+    }
+    constexpr int maxChallengeRating = 30;
+    const bool digits = !text.empty() && text.size() <= 2
+        && std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+    if (!digits || std::stoi(text) > maxChallengeRating) {
+        fields.fail(key, "expected a challenge rating (\"1/8\", \"1/4\", \"1/2\" or 0 to 30), got " + text);
+    }
+    return ChallengeRating{std::stoi(text) * 8};
+}
+
 MonsterDefinition parseMonster(const JsonFields& fields, const Settings& settings)
 {
     MonsterDefinition monster;
@@ -219,10 +306,42 @@ MonsterDefinition parseMonster(const JsonFields& fields, const Settings& setting
     monster.stats.speed = stats.requiredPositiveInt("speed");
     monster.stats.abilities = parseAbilities(stats.requiredObject("abilities"));
 
-    const JsonFields attack = fields.requiredObject("attack");
-    monster.attack.name = attack.requiredString("name");
-    monster.attack.toHit = attack.requiredInt("toHit");
-    monster.attack.damage = attack.requiredDice("damage");
+    monster.attack = parseMonsterAttack(fields.requiredObject("attack"));
+
+    // Optional fields (#14): tier, AI archetype, cowardice, ranged attack and spell.
+    if (fields.has("cr")) {
+        monster.challengeRating = parseChallengeRating(fields, "cr");
+    }
+    if (fields.has("rangedAttack")) {
+        monster.rangedAttack = parseRangedAttack(fields.requiredObject("rangedAttack"));
+    }
+    if (fields.has("spell")) {
+        monster.spell = parseRangedAttack(fields.requiredObject("spell"));
+    }
+    if (fields.has("ai")) {
+        const std::string ai = fields.requiredString("ai");
+        if (ai == "brute") {
+            monster.archetype = MonsterArchetype::Brute;
+        }
+        else if (ai == "skirmisher") {
+            monster.archetype = MonsterArchetype::Skirmisher;
+            if (!monster.rangedAttack) {
+                fields.fail("rangedAttack", "missing: a skirmisher needs a ranged attack");
+            }
+        }
+        else if (ai == "caster") {
+            monster.archetype = MonsterArchetype::Caster;
+            if (!monster.spell) {
+                fields.fail("spell", "missing: a caster needs a spell");
+            }
+        }
+        else {
+            fields.fail("ai", "expected \"brute\", \"skirmisher\" or \"caster\", got \"" + ai + "\"");
+        }
+    }
+    if (fields.has("cowardly")) {
+        monster.cowardly = fields.requiredBool("cowardly");
+    }
 
     monster.detectionRadius = fields.requiredInt("detectionRadius");
     if (monster.detectionRadius < 0) {
@@ -248,6 +367,132 @@ std::vector<MonsterDefinition> parseMonsters(const JsonFields& fields, const Set
         monsters.push_back(std::move(monster));
     }
     return monsters;
+}
+
+// "str", "dex", "con", "int", "wis" or "cha" (the keys used in "abilities" objects).
+Ability parseAbilityName(const JsonFields& fields, std::string_view key, const std::string& name)
+{
+    constexpr std::pair<const char*, Ability> names[]{
+        {"str", Ability::Strength}, {"dex", Ability::Dexterity}, {"con", Ability::Constitution},
+        {"int", Ability::Intelligence}, {"wis", Ability::Wisdom}, {"cha", Ability::Charisma},
+    };
+    for (const auto& [text, ability] : names) {
+        if (name == text) {
+            return ability;
+        }
+    }
+    fields.fail(key, "expected an ability (str, dex, con, int, wis or cha), got \"" + name + "\"");
+}
+
+// Ability bonuses: any of "str" ... "cha", each defaulting to 0.
+AbilityScores parseAbilityBonuses(const JsonFields& fields)
+{
+    for (const std::string& key : fields.keys()) {
+        parseAbilityName(fields, key, key); // rejects unknown keys
+    }
+    const auto bonus = [&](const char* key) { return fields.has(key) ? fields.requiredInt(key) : 0; };
+    return AbilityScores{bonus("str"), bonus("dex"), bonus("con"), bonus("int"), bonus("wis"), bonus("cha")};
+}
+
+StartingGear parseStartingGear(const JsonFields& fields)
+{
+    StartingGear gear;
+    const JsonFields weapon = fields.requiredObject("weapon");
+    gear.weapon.name = weapon.requiredString("name");
+    gear.weapon.damage = weapon.requiredDice("damage");
+    gear.weapon.ability = parseAbilityName(weapon, "ability", weapon.requiredString("ability"));
+
+    // Optional: no armour means AC 10 + DEX modifier.
+    if (fields.has("armour")) {
+        const JsonFields armour = fields.requiredObject("armour");
+        StartingArmour worn;
+        worn.name = armour.requiredString("name");
+        worn.baseArmourClass = armour.requiredPositiveInt("baseArmourClass");
+        // Optional: without a cap (light armour) the whole DEX modifier counts.
+        if (armour.has("maxDexterityBonus")) {
+            worn.maxDexterityBonus = armour.requiredInt("maxDexterityBonus");
+            if (*worn.maxDexterityBonus < 0) {
+                armour.fail("maxDexterityBonus",
+                    "must not be negative, got " + std::to_string(*worn.maxDexterityBonus));
+            }
+        }
+        gear.armour = worn;
+    }
+    if (fields.has("shield")) {
+        const JsonFields shield = fields.requiredObject("shield");
+        gear.shield = StartingShield{shield.requiredString("name"), shield.requiredPositiveInt("armourClassBonus")};
+    }
+    gear.items = fields.has("items") ? fields.requiredStringArray("items") : std::vector<std::string>{};
+    return gear;
+}
+
+ClassDefinition parseClass(const JsonFields& fields)
+{
+    ClassDefinition definition;
+    definition.id = fields.requiredString("id");
+    definition.name = fields.requiredString("name");
+    definition.hitDie = fields.requiredInt("hitDie");
+    constexpr int hitDice[]{6, 8, 10, 12};
+    if (std::find(std::begin(hitDice), std::end(hitDice), definition.hitDie) == std::end(hitDice)) {
+        fields.fail("hitDie", "must be 6, 8, 10 or 12, got " + std::to_string(definition.hitDie));
+    }
+    const std::vector<std::string> saves = fields.requiredStringArray("savingThrows");
+    for (std::size_t i = 0; i < saves.size(); ++i) {
+        definition.savingThrows.push_back(
+            parseAbilityName(fields, "savingThrows[" + std::to_string(i) + "]", saves[i]));
+    }
+    definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"));
+    return definition;
+}
+
+RacialTrait parseTrait(const JsonFields& fields)
+{
+    RacialTrait trait;
+    trait.id = fields.requiredString("id");
+    trait.name = fields.requiredString("name");
+    trait.description = fields.requiredString("description");
+    // Optional effects (see Entities/RacialTrait.h).
+    if (fields.has("revealRadius")) {
+        trait.revealRadius = fields.requiredPositiveInt("revealRadius");
+    }
+    if (fields.has("detectionRangeBonus")) {
+        trait.detectionRangeBonus = fields.requiredInt("detectionRangeBonus");
+        if (trait.detectionRangeBonus < 0) {
+            fields.fail("detectionRangeBonus", "must not be negative, got " + std::to_string(trait.detectionRangeBonus));
+        }
+    }
+    if (fields.has("surprisesUnreadyFoes")) {
+        trait.surprisesUnreadyFoes = fields.requiredBool("surprisesUnreadyFoes");
+    }
+    return trait;
+}
+
+RaceDefinition parseRace(const JsonFields& fields)
+{
+    RaceDefinition definition;
+    definition.id = fields.requiredString("id");
+    definition.name = fields.requiredString("name");
+    definition.speed = fields.requiredPositiveInt("speed");
+    definition.abilityBonuses = parseAbilityBonuses(fields.requiredObject("abilityBonuses"));
+    definition.trait = parseTrait(fields.requiredObject("trait"));
+    return definition;
+}
+
+// Every element of the array `key`, parsed by `parse`; ids must be unique.
+template <typename Definition, typename Parse>
+std::vector<Definition> parseDefinitions(const JsonFields& fields, std::string_view key, Parse parse)
+{
+    std::vector<Definition> definitions;
+    for (const JsonFields& entry : fields.requiredObjectArray(key)) {
+        Definition definition = parse(entry);
+        const bool duplicate = std::any_of(definitions.begin(), definitions.end(),
+            [&](const Definition& earlier) { return earlier.id == definition.id; });
+        if (duplicate) {
+            entry.fail("id", "duplicate id \"" + definition.id + "\"");
+        }
+        definitions.push_back(std::move(definition));
+    }
+    return definitions;
 }
 
 // Reads every *.json file directly inside `directory`, keyed by file name.
@@ -283,6 +528,15 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto monsters = files.find(monstersFile); monsters != files.end()) {
         const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
         content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
+    }
+    // Optional: without classes.json / races.json a game can't run character creation.
+    if (const auto classes = files.find(classesFile); classes != files.end()) {
+        const nlohmann::json classesJson = parseDataFile(classesFile, classes->second);
+        content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes", parseClass);
+    }
+    if (const auto races = files.find(racesFile); races != files.end()) {
+        const nlohmann::json racesJson = parseDataFile(racesFile, races->second);
+        content.races = parseDefinitions<RaceDefinition>(JsonFields{racesJson, racesFile}, "races", parseRace);
     }
 
     // Optional: without items.json there are no items; without loot.json monsters drop nothing.

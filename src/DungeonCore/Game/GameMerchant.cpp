@@ -80,7 +80,7 @@ bool Game::checkTrading()
 
 void Game::handle(const BuyCommand& command)
 {
-    if (paused_ || mode_ == GameMode::Dead || !checkTrading()) {
+    if (paused_ || mode_ == GameMode::Dead || mode_ == GameMode::CharacterCreation || !checkTrading()) {
         return;
     }
     if (command.offer < 0 || command.offer >= static_cast<int>(merchant_->stock.size())) {
@@ -107,7 +107,7 @@ void Game::handle(const BuyCommand& command)
 
 void Game::handle(const SellCommand& command)
 {
-    if (paused_ || mode_ == GameMode::Dead || !checkTrading()) {
+    if (paused_ || mode_ == GameMode::Dead || mode_ == GameMode::CharacterCreation || !checkTrading()) {
         return;
     }
     if (!inventory_.isValidSlot(command.slot)) {

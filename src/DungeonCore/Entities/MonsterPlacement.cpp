@@ -2,6 +2,7 @@
 
 #include "World/LineOfSight.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <utility>
 
@@ -37,6 +38,25 @@ std::vector<Position> chooseMonsterSquares(
         chosen.push_back(candidates[i]);
     }
     return chosen;
+}
+
+ChallengeRating maxSpawnChallengeRating(int depth, const MonsterScalingSettings& scaling)
+{
+    constexpr int eighthsPerWhole = 8;
+    return ChallengeRating{std::max(1, depth * eighthsPerWhole / scaling.depthsPerChallengeRating)};
+}
+
+std::vector<std::size_t> spawnableMonsters(
+    const std::vector<MonsterDefinition>& definitions, int depth, const MonsterScalingSettings& scaling)
+{
+    const ChallengeRating limit = maxSpawnChallengeRating(depth, scaling);
+    std::vector<std::size_t> eligible;
+    for (std::size_t i = 0; i < definitions.size(); ++i) {
+        if (definitions[i].challengeRating <= limit) {
+            eligible.push_back(i);
+        }
+    }
+    return eligible;
 }
 
 } // namespace dungeon

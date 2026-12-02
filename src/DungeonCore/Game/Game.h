@@ -1,11 +1,13 @@
 #pragma once
 
 #include "Combat/Encounter.h"
+#include "Combat/MonsterAi.h"
 #include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
 #include "Entities/PlayerCharacter.h"
 #include "Data/ContentSet.h"
 #include "Entities/Monster.h"
+#include "Game/CharacterCreation.h"
 #include "Items/Inventory.h"
 #include "Items/Item.h"
 #include "Items/Merchant.h"
@@ -46,6 +48,13 @@ public:
     // shipped generators (nullptr keeps that choice).
     // For tests that stage exact geometry (see tests/DungeonTests/Support/StagedGame.h).
     Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator);
+    // A run whose character is made from `choice` (see createCharacter): no creation screens.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, const CharacterChoice& choice);
+    // A run that starts in character creation: the six ability scores are rolled at once (4d6
+    // drop lowest, STR to CHA), then ChooseClass/ChooseRace/ConfirmCharacter commands finish
+    // the character (see Snapshot::creation). Throws std::invalid_argument if the content has
+    // no classes or no races.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, StartCharacterCreation);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -93,7 +102,13 @@ public:
     // The player's combat numbers (abilities, proficiency, HP, AC, speed, weapon). A new game
     // starts with placeholderCharacter(); character creation and equipment replace it here.
     const PlayerCharacter& playerCharacter() const { return character_; }
+    // Also applies the character's racial trait (e.g. a larger reveal radius).
     void setPlayerCharacter(const PlayerCharacter& character);
+
+    // Builds the level-1 character `choice` describes (Entities/CharacterBuilder.h) from this
+    // game's classes and races and makes it the player's; ends character creation if it is
+    // running. Throws std::invalid_argument for an unknown class or race id.
+    void createCharacter(const CharacterChoice& choice);
 
 private:
     void handle(const MoveCommand& command);
@@ -102,6 +117,16 @@ private:
     void handle(const DescendCommand& command);
     void handle(const AttackCommand& command);
     void handle(const EndTurnCommand& command);
+    void handle(const ChooseClassCommand& command);
+    void handle(const ChooseRaceCommand& command);
+    void handle(const ConfirmCharacterCommand& command);
+    // Character creation (Game/GameCharacter.cpp).
+    void updateCreationPreview();
+    const ClassDefinition* findClass(std::string_view id) const;
+    const RaceDefinition* findRace(std::string_view id) const;
+    // How close a monster must come to spot the player: its detection radius, less the
+    // player's trait detection range bonus (never below 0).
+    int detectionRadiusAgainstPlayer(const Monster& monster) const;
     void handle(const PickUpCommand& command);
     void handle(const UseItemCommand& command);
     void handle(const DropItemCommand& command);
@@ -131,7 +156,9 @@ private:
     // again (or the fight or the player is over).
     void endTurn();
     void runMonsterTurns();
-    void takeMonsterTurn(Monster& monster);
+    // Plays one monster's turn as its AI archetype plans it (Combat/MonsterAi.h). Returns true if
+    // the monster fled out of the player's sight and so escapes the fight.
+    bool takeMonsterTurn(Monster& monster);
     // The player's weapon attack on `target`, paid from the action; kills and ends combat as needed.
     void playerAttack(Monster& target);
     // Exploring, the player attacks `target` (by walking into it or with the attack command):
@@ -140,7 +167,15 @@ private:
     // The player attacks `target`, which isn't in the fight yet: the surprise rule
     // (Combat/Surprise.h) decides whether it loses its first turn, and it becomes aware.
     void checkSurprise(Monster& target);
-    void monsterAttack(const Monster& attacker);
+    // Has this monster had a turn in the current fight yet? (False outside a fight.)
+    bool hasActedThisFight(int monsterId) const;
+    void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Ends combat if no aware monster is left. Returns true if it did.
+    bool endCombatIfNoHostiles();
+    int armourClassOf(const Monster& monster) const;
+    // Creates a monster of `definition` on `position` with the current depth's stat boost; its
+    // wander timer draws from `wanderRandom`. Returns its id.
+    int spawnMonster(std::size_t definition, Position position, RandomSource& wanderRandom);
     bool isPlayersTurn() const;
     void combatStep(Direction direction);
     Monster* monsterAt(Position position);
@@ -195,6 +230,7 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     std::string killer_;                 // Dead mode: who killed the player
+    std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;
     std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
     int nextFloorItemId_ = 1;

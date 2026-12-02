@@ -99,6 +99,10 @@ void Game::placeMonstersOnFloor(std::uint64_t floorSeed)
     if (content_.monsters.empty()) {
         return;
     }
+    const std::vector<std::size_t> eligible = spawnableMonsters(content_.monsters, depth_, settings().monsterScaling);
+    if (eligible.empty()) {
+        return;
+    }
     SeededRandom placement{floorSeed ^ monsterPlacementStream};
     const std::vector<Position> squares =
         chooseMonsterSquares(floor_, player_, settings().monstersPerFloor, placementSafeDistance, placement);
@@ -107,15 +111,26 @@ void Game::placeMonstersOnFloor(std::uint64_t floorSeed)
         if (merchant_ && region != nullptr && merchant_->region == region->id) {
             continue; // the merchant's shop is a safe room
         }
-        Monster monster;
-        monster.id = nextMonsterId_++;
-        monster.definition = static_cast<std::size_t>(
-            placement.uniformInt(0, static_cast<int>(content_.monsters.size()) - 1));
-        monster.position = square;
-        monster.hitPoints = content_.monsters[monster.definition].stats.hitPoints;
-        monster.ticksUntilWander = rollWanderTicks(monster, placement);
-        monsters_.push_back(monster);
+        const auto pick = static_cast<std::size_t>(placement.uniformInt(0, static_cast<int>(eligible.size()) - 1));
+        spawnMonster(eligible[pick], square, placement);
     }
+}
+
+int Game::spawnMonster(std::size_t definition, Position position, RandomSource& wanderRandom)
+{
+    const MonsterScalingSettings& scaling = settings().monsterScaling;
+    const int boosts = scaling.boostsAt(depth_);
+    Monster monster;
+    monster.id = nextMonsterId_++;
+    monster.definition = definition;
+    monster.position = position;
+    monster.maxHitPoints = content_.monsters[definition].stats.hitPoints + boosts * scaling.hitPointsPerBoost;
+    monster.hitPoints = monster.maxHitPoints;
+    monster.toHitBonus = boosts * scaling.toHitPerBoost;
+    monster.armourClassBonus = boosts * scaling.armourClassPerBoost;
+    monster.ticksUntilWander = rollWanderTicks(monster, wanderRandom);
+    monsters_.push_back(monster);
+    return monster.id;
 }
 
 int Game::placeMonster(std::string_view definitionId, Position position)
@@ -128,14 +143,7 @@ int Game::placeMonster(std::string_view definitionId, Position position)
     if (!floor_.isWalkable(position) || isOccupied(position)) {
         throw std::invalid_argument{"a monster can only be placed on a free walkable square"};
     }
-    Monster monster;
-    monster.id = nextMonsterId_++;
-    monster.definition = static_cast<std::size_t>(found - content_.monsters.begin());
-    monster.position = position;
-    monster.hitPoints = found->stats.hitPoints;
-    monster.ticksUntilWander = rollWanderTicks(monster, *random_);
-    monsters_.push_back(monster);
-    return monster.id;
+    return spawnMonster(static_cast<std::size_t>(found - content_.monsters.begin()), position, *random_);
 }
 
 int Game::rollWanderTicks(const Monster& monster, RandomSource& random) const
@@ -174,6 +182,13 @@ void Game::wander(Monster& monster)
 
 void Game::submit(const Command& command)
 {
+    // During character creation only the creation commands do anything, and only then.
+    const bool creationCommand = std::holds_alternative<ChooseClassCommand>(command)
+        || std::holds_alternative<ChooseRaceCommand>(command)
+        || std::holds_alternative<ConfirmCharacterCommand>(command);
+    if (creationCommand != (mode_ == GameMode::CharacterCreation)) {
+        return;
+    }
     std::visit([this](const auto& concrete) { handle(concrete); }, command);
 }
 
@@ -203,6 +218,9 @@ void Game::advanceOneTick()
 void Game::setPlayerCharacter(const PlayerCharacter& character)
 {
     character_ = character;
+    if (character_.trait.revealRadius) {
+        setPlayerRevealRadius(*character_.trait.revealRadius);
+    }
 }
 
 void Game::setPlayerRevealRadius(int radius)
@@ -242,9 +260,17 @@ Snapshot Game::snapshot() const
     stats.hp = character_.hitPoints;
     stats.maxHp = character_.maxHitPoints;
     stats.armourClass = character_.armourClass;
-    if (!stats.equipment.empty()) {
-        stats.equipment.front().item = character_.weapon.name; // the main hand
+    if (stats.equipment.size() >= 3) {
+        stats.equipment[0].item = character_.weapon.name; // main hand
+        stats.equipment[1].item = character_.offHandName;
+        stats.equipment[2].item = character_.armourName;
     }
+    stats.className = character_.className;
+    stats.raceName = character_.raceName;
+    stats.traitName = character_.trait.name;
+    stats.abilities = character_.abilities;
+    stats.proficiencyBonus = character_.proficiencyBonus;
+    stats.level = character_.level;
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {
@@ -256,7 +282,7 @@ Snapshot Game::snapshot() const
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
     return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
-        killer_, floorItemViews(), inventoryView(),
+        killer_, creation_, floorItemViews(), inventoryView(),
         merchant_ && revealed_.isRevealed(merchant_->position) ? std::optional{merchant_->position} : std::nullopt,
         shopView()};
 }

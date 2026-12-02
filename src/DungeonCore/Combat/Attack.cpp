@@ -28,7 +28,12 @@ AttackProfile weaponAttack(const PlayerCharacter& character)
 
 AttackProfile monsterAttack(const MonsterDefinition& definition)
 {
-    return AttackProfile{definition.attack.toHit, definition.attack.damage};
+    return attackProfile(definition.attack);
+}
+
+AttackProfile attackProfile(const MonsterAttack& attack)
+{
+    return AttackProfile{attack.toHit, attack.damage};
 }
 
 AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass, RandomSource& random)
