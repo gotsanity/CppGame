@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Abilities.h"
+#include "Core/DamageType.h"
 #include "Core/Dice.h"
 #include "Game/Settings.h"
 
@@ -19,6 +20,9 @@ struct MonsterAttack {
     // How far it reaches, in squares (gridDistance). Melee attacks reach 1; a ranged attack or
     // spell gives its 5e normal range in feet in monsters.json ("range": 80 is 16 squares).
     int range = 1;
+    // Optional 5e damage type ("damageType": "poison"), for resistances. Untyped damage is never
+    // resisted.
+    std::optional<DamageType> damageType;
 };
 
 // A monster type's combat numbers (5e stat block, trimmed to what the game uses so far).
