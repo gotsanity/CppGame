@@ -130,6 +130,7 @@ void Game::startCombat()
 void Game::endCombat()
 {
     encounter_.reset();
+    hiddenSinceRound_.reset();
     mode_ = GameMode::Exploration;
     ticksUntilNextStep_ = 0;
     log_.add("The fight is over.");
@@ -144,6 +145,7 @@ void Game::endTurn()
 {
     attackedThisTurn_ = false;
     sneakAttackUsedThisTurn_ = false;
+    endHiddenAtEndOfTurn();
     encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
     runMonsterTurns();
 }
@@ -281,6 +283,10 @@ void Game::playerAttack(Monster& target, Hand hand)
     // attack.profile carries Lucky (rerollNaturalOnes) on every hand and weapon (Combat/PlayerGear.h).
     AttackProfile profile = attack.profile;
     profile.advantage = hasAdvantageAgainst(target);
+    if (hiddenSinceRound_) {
+        hiddenSinceRound_.reset(); // attacking gives you away
+        log_.add("You strike from hiding.");
+    }
     const AttackResult result = resolveAttack(profile, armourClassOf(target), *random_);
     if (result.rerolledNaturalOne) {
         log_.add(character_.trait.name + ": you reroll a natural 1.");
@@ -333,7 +339,7 @@ void Game::playerAttack(Monster& target, Hand hand)
 bool Game::hasAdvantageAgainst(const Monster& target) const
 {
     // 5e: attacking a creature that can't see you coming (it hasn't noticed you, or is surprised).
-    return !target.aware || target.surprised;
+    return !target.aware || target.surprised || hiddenSinceRound_.has_value();
 }
 
 bool Game::endCombatIfNoHostiles()
@@ -510,6 +516,7 @@ std::optional<CombatView> Game::combatView() const
     view.movementLeft = encounter_->budget().movementLeft();
     view.actionAvailable = encounter_->budget().hasAction();
     view.bonusActionAvailable = encounter_->budget().hasBonusAction();
+    view.hidden = hiddenSinceRound_.has_value();
     return view;
 }
 

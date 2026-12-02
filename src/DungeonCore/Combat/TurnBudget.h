@@ -29,6 +29,8 @@ public:
         movement_ -= squares;
         return true;
     }
+    // More movement this turn (Dash).
+    void addMovement(int squares) { movement_ += squares; }
     bool spendAction() { return spend(action_); }
     bool spendBonusAction() { return spend(bonusAction_); }
 

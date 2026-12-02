@@ -156,6 +156,12 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Rogue (Game/GameRogue.cpp).
+    void handle(const CunningActionCommand& command);
+    // Cunning Action: Hide (Combat/Hide.h).
+    void hide();
+    // At the end of the player's turn: a hide from an earlier round wears off.
+    void endHiddenAtEndOfTurn();
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -265,6 +271,7 @@ private:
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
     bool sneakAttackUsedThisTurn_ = false; // Sneak Attack is once per turn
+    std::optional<int> hiddenSinceRound_;   // Combat: hidden (Cunning Action) since this round
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;

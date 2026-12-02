@@ -139,7 +139,21 @@ void Game::createCharacter(const CharacterChoice& choice)
     if (race == nullptr) {
         throw std::invalid_argument{"unknown race id: " + choice.raceId};
     }
-    setPlayerCharacter(outfitted(buildCharacter(choice.rolledScores, *characterClass, *race), *characterClass));
+    PlayerCharacter character = buildCharacter(choice.rolledScores, *characterClass, *race);
+    if (!choice.expertise.empty()) {
+        if (choice.expertise.size() != characterClass->expertise.size()) {
+            throw std::invalid_argument{characterClass->name + " gets " + std::to_string(characterClass->expertise.size())
+                + " Expertise skills, not " + std::to_string(choice.expertise.size())};
+        }
+        for (const Skill skill : choice.expertise) {
+            if (std::find(character.skillProficiencies.begin(), character.skillProficiencies.end(), skill)
+                == character.skillProficiencies.end()) {
+                throw std::invalid_argument{"Expertise needs proficiency in " + std::string{skillInfo(skill).name}};
+            }
+        }
+        character.expertise = choice.expertise;
+    }
+    setPlayerCharacter(outfitted(std::move(character), *characterClass));
     for (const StartingItem& carried : characterClass->startingGear.items) {
         inventory_.add(Item{carried.item, carried.quantity}, content_.items[carried.item]);
     }

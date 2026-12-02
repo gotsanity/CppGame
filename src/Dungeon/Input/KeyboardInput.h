@@ -94,6 +94,8 @@ private:
     Key drop_{'X'};
     Key offHand_{'R'};
     Key bonusAttack_{'B'};
+    Key hide_{'H'}; // Cunning Action: Hide
+    Key dash_{'Q'}; // Cunning Action: Dash
     std::array<Key, 7> unequip_{{{'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}}};
     bool inventoryOpen_ = false;
     bool shopOpen_ = false;

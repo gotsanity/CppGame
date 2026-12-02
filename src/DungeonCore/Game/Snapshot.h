@@ -80,6 +80,8 @@ struct CombatView {
     int movementLeft = 0; // squares
     bool actionAvailable = false;
     bool bonusActionAvailable = false;
+    // The player is hidden (Cunning Action: Hide): their next attack has advantage.
+    bool hidden = false;
 };
 
 // A read-only copy of everything the executable may draw. Built by Game::snapshot().

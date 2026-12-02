@@ -17,6 +17,10 @@ struct CharacterChoice {
     AbilityScores rolledScores;
     std::string classId;
     std::string raceId;
+    // Expertise (5e Rogue, chosen at level 1): the skills whose proficiency bonus counts twice.
+    // Empty keeps the class's default; otherwise exactly as many as the class gives, all from
+    // its proficient skills (createCharacter throws std::invalid_argument if not).
+    std::vector<Skill> expertise;
 };
 
 // Tag for Game's constructor: start the run in character creation (GameMode::CharacterCreation)

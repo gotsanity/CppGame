@@ -2,11 +2,17 @@
 
 #include "Support/CombatTestSupport.h"
 #include "Support/ItemTestSupport.h"
+#include "Support/TestData.h"
+
+#include "Core/Skills.h"
+#include "Data/ContentError.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace dungeon::test {
@@ -229,6 +235,302 @@ TEST(SneakAttack, ACriticalHitDoublesTheSneakAttackDice)
     ambush(fight, 20, 20);
 
     EXPECT_THAT(fight.game.messages(), Contains("Sneak Attack: +4 damage (4d6: 1 + 1 + 1 + 1)."));
+}
+
+// --- Cunning Action ----------------------------------------------------------------------------
+
+// A level-2 rogue with Stealth expertise (+3 DEX, +4: Stealth +7) and a rapier, next to a goblin
+// (WIS 10: passive Perception 10) that has spotted them; combat starts with the rogue first.
+StagedFight cunningFight(int level = 2)
+{
+    PlayerCharacter hero = rogue(level);
+    hero.skillProficiencies = {Skill::Stealth};
+    hero.expertise = {Skill::Stealth};
+    StagedFight fight = goblinFight(hero, "rapier", "Rapier", 6);
+    fight.dice.forceD20(20);
+    fight.dice.forceD20(1);
+    fight.game.advanceTicks(1);
+    EXPECT_EQ(fight.game.snapshot().mode, GameMode::Combat);
+    return fight;
+}
+
+const CombatView& combat(const Snapshot& snapshot)
+{
+    return *snapshot.combat;
+}
+
+TEST(CunningAction, DashAddsASecondHelpingOfMovementForTheBonusAction)
+{
+    StagedFight fight = cunningFight();
+    ASSERT_EQ(combat(fight.game.snapshot()).movementLeft, 6);
+
+    fight.game.submit(CunningActionCommand{CunningAction::Dash});
+
+    const Snapshot snapshot = fight.game.snapshot();
+    EXPECT_EQ(combat(snapshot).movementLeft, 12);
+    EXPECT_FALSE(combat(snapshot).bonusActionAvailable);
+    EXPECT_TRUE(combat(snapshot).actionAvailable);
+    EXPECT_THAT(fight.game.messages(), Contains("Cunning Action: you dash (+6 squares of movement)."));
+}
+
+TEST(CunningAction, IsOneBonusActionPerTurn)
+{
+    StagedFight fight = cunningFight();
+    fight.game.submit(CunningActionCommand{CunningAction::Dash});
+    fight.game.submit(CunningActionCommand{CunningAction::Dash});
+
+    EXPECT_EQ(combat(fight.game.snapshot()).movementLeft, 12);
+    EXPECT_THAT(fight.game.messages(), Contains("You have already used your bonus action this turn."));
+}
+
+TEST(CunningAction, NeedsTheFeatureFromLevelTwo)
+{
+    StagedFight fight = cunningFight(1);
+    fight.game.submit(CunningActionCommand{CunningAction::Dash});
+
+    EXPECT_EQ(combat(fight.game.snapshot()).movementLeft, 6);
+    EXPECT_TRUE(combat(fight.game.snapshot()).bonusActionAvailable);
+    EXPECT_THAT(fight.game.messages(), Contains("You don't have Cunning Action."));
+}
+
+TEST(CunningAction, HideOutOfEveryEnemysSightAlwaysWorks)
+{
+    PlayerCharacter hero = rogue(2);
+    StagedMonster goblin{"goblin", 'g'};
+    goblin.detectionRadius = 6;
+    StagedFight fight = makeStagedFight({
+        "#######",
+        "#.#...#",
+        "#.#...#",
+        "#@..g.#",
+        "#>....#",
+        "#######",
+    }, goblin.json(), withItems(rogueItems()));
+    fight.game.setPlayerCharacter(hero);
+    fight.dice.forceD20(20);
+    fight.dice.forceD20(1);
+    fight.game.advanceTicks(1);
+    ASSERT_EQ(fight.game.snapshot().mode, GameMode::Combat);
+    fight.game.submit(MoveCommand{Direction::North}); // behind the wall
+
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+
+    EXPECT_TRUE(combat(fight.game.snapshot()).hidden);
+    EXPECT_THAT(fight.game.messages(), Contains("Cunning Action: you hide where no enemy can see you."));
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+TEST(CunningAction, HideInSightIsAStealthCheckAgainstPassivePerception)
+{
+    StagedFight fight = cunningFight();
+    fight.dice.forceD20(3); // 3 + 7 = 10 meets passive Perception 10
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+
+    EXPECT_TRUE(combat(fight.game.snapshot()).hidden);
+    EXPECT_THAT(fight.game.messages(),
+        Contains("Cunning Action: you try to hide (Stealth): 3 + 7 = 10 vs passive Perception 10, hidden."));
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+TEST(CunningAction, AFailedHideLeavesYouSeen)
+{
+    StagedFight fight = cunningFight();
+    fight.dice.forceD20(2); // 9 < 10
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+
+    EXPECT_FALSE(combat(fight.game.snapshot()).hidden);
+    EXPECT_FALSE(combat(fight.game.snapshot()).bonusActionAvailable);
+    EXPECT_THAT(fight.game.messages(),
+        Contains("Cunning Action: you try to hide (Stealth): 2 + 7 = 9 vs passive Perception 10, seen."));
+
+    fight.dice.forceD20(15); // one die: no advantage
+    fight.dice.forceDie(8, 4);
+    fight.game.submit(AttackCommand{});
+    EXPECT_FALSE(sneakAttackLogged(fight.game));
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+TEST(CunningAction, HidingGivesYourNextAttackAdvantageAndSoSneakAttack)
+{
+    StagedFight fight = cunningFight();
+    fight.dice.forceD20(15);
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+    ASSERT_TRUE(combat(fight.game.snapshot()).hidden);
+
+    fight.dice.forceD20(4);
+    fight.dice.forceD20(14);
+    fight.dice.forceDie(8, 4);
+    fight.dice.forceDie(6, 3);
+    fight.game.submit(AttackCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains(HasSubstr("14 + 5 = 19 vs AC 12, advantage (4 dropped)")));
+    EXPECT_THAT(fight.game.messages(), Contains("Sneak Attack: +3 damage (1d6: 3)."));
+    EXPECT_FALSE(combat(fight.game.snapshot()).hidden); // attacking gives you away
+    EXPECT_EQ(goblinHitPoints(fight.game), 40 - 7 - 3);
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+TEST(CunningAction, HidingAfterAttackingCarriesIntoYourNextTurnWithAFreshSneakAttack)
+{
+    StagedFight fight = cunningFight();
+    fight.dice.forceD20(15); // a plain hit, no sneak attack
+    fight.dice.forceDie(8, 4);
+    fight.game.submit(AttackCommand{});
+    fight.dice.forceD20(15);
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+
+    fight.dice.forceD20(2); // the goblin's attack misses
+    fight.game.submit(EndTurnCommand{});
+    ASSERT_EQ(combat(fight.game.snapshot()).round, 2);
+    ASSERT_TRUE(combat(fight.game.snapshot()).hidden);
+
+    fight.dice.forceD20(14);
+    fight.dice.forceD20(4);
+    fight.dice.forceDie(8, 4);
+    fight.dice.forceDie(6, 3);
+    fight.game.submit(AttackCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains("Sneak Attack: +3 damage (1d6: 3)."));
+    EXPECT_EQ(goblinHitPoints(fight.game), 40 - 7 - 7 - 3);
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+TEST(CunningAction, BeingHiddenEndsWithYourNextTurn)
+{
+    StagedFight fight = cunningFight();
+    fight.dice.forceD20(15);
+    fight.game.submit(CunningActionCommand{CunningAction::Hide});
+    fight.dice.forceD20(2);
+    fight.game.submit(EndTurnCommand{}); // round 2: still hidden
+    ASSERT_TRUE(combat(fight.game.snapshot()).hidden);
+
+    fight.dice.forceD20(2);
+    fight.game.submit(EndTurnCommand{}); // round 3: no longer
+
+    EXPECT_FALSE(combat(fight.game.snapshot()).hidden);
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
+// --- Expertise and skills ----------------------------------------------------------------------
+
+// A staged room with a goblin far off, and the rogue fixture's classes (plus races, items and the
+// levelling table), so createCharacter makes real rogues.
+StagedFight rogueClassFight()
+{
+    StagedOptions options;
+    options.extraFiles = {
+        {"classes.json", fixtureFile("rogue", "classes.json")},
+        {"races.json", fixtureFile("characters", "races.json")},
+        {"items.json", fixtureFile("characters", "items.json")},
+        {"levelling.json", fixtureFile("levelling", "levelling.json")},
+    };
+    StagedMonster goblin{"goblin", 'g'};
+    goblin.detectionRadius = 0;
+    return makeStagedFight({
+        "##########",
+        "#@......g#",
+        "#>.......#",
+        "##########",
+    }, goblin.json(), options);
+}
+
+// Rolled STR 10, DEX 15, CON 12, INT 10, WIS 12, CHA 10; Human +1 to all: DEX 16 (+3), WIS 13 (+1).
+const AbilityScores rolled{10, 15, 12, 10, 12, 10};
+
+TEST(Expertise, ARogueDoublesItsProficiencyInItsExpertiseSkills)
+{
+    StagedFight fight = rogueClassFight();
+    fight.game.createCharacter({rolled, "rogue", "human"});
+    const PlayerCharacter& hero = fight.game.playerCharacter();
+
+    EXPECT_TRUE(hero.hasFeature("expertise"));
+    EXPECT_EQ(hero.skillModifier(Skill::Stealth), 3 + 2 * 2); // expertise
+    EXPECT_EQ(hero.skillModifier(Skill::Acrobatics), 3 + 2);  // proficient
+    EXPECT_EQ(hero.skillModifier(Skill::Perception), 1 + 2);  // proficient, WIS
+    EXPECT_EQ(hero.skillModifier(Skill::Athletics), 0);       // untrained, STR 11
+}
+
+TEST(Expertise, GrowsWithTheProficiencyBonus)
+{
+    StagedFight fight = rogueClassFight();
+    fight.game.createCharacter({rolled, "rogue", "human"});
+    fight.game.gainExperience(6500); // level 5: proficiency +3
+
+    EXPECT_EQ(fight.game.playerCharacter().skillModifier(Skill::Stealth), 3 + 2 * 3);
+}
+
+TEST(Expertise, IsChosenAtCreationFromTheProficientSkills)
+{
+    StagedFight fight = rogueClassFight();
+    CharacterChoice choice{rolled, "rogue", "human"};
+    choice.expertise = {Skill::Perception, Skill::Acrobatics};
+    fight.game.createCharacter(choice);
+    const PlayerCharacter& hero = fight.game.playerCharacter();
+
+    EXPECT_EQ(hero.skillModifier(Skill::Perception), 1 + 4);
+    EXPECT_EQ(hero.skillModifier(Skill::Acrobatics), 3 + 4);
+    EXPECT_EQ(hero.skillModifier(Skill::Stealth), 3 + 2);
+}
+
+TEST(Expertise, AChoiceOutsideTheProficientSkillsOrOfTheWrongSizeIsRefused)
+{
+    StagedFight fight = rogueClassFight();
+    CharacterChoice untrained{rolled, "rogue", "human"};
+    untrained.expertise = {Skill::Stealth, Skill::Athletics};
+    EXPECT_THROW(fight.game.createCharacter(untrained), std::invalid_argument);
+
+    CharacterChoice tooFew{rolled, "rogue", "human"};
+    tooFew.expertise = {Skill::Stealth};
+    EXPECT_THROW(fight.game.createCharacter(tooFew), std::invalid_argument);
+
+    CharacterChoice notARogue{rolled, "fighter", "human"};
+    notARogue.expertise = {Skill::Stealth, Skill::Acrobatics};
+    EXPECT_THROW(fight.game.createCharacter(notARogue), std::invalid_argument);
+}
+
+TEST(Expertise, AClassWithoutSkillDataIsUntrained)
+{
+    StagedFight fight = rogueClassFight();
+    fight.game.createCharacter({rolled, "fighter", "human"});
+
+    EXPECT_EQ(fight.game.playerCharacter().skillModifier(Skill::Stealth), 3);
+}
+
+std::string skillLoadError(const std::string& skillFields)
+{
+    const std::string classes = R"({ "classes": [ { "id": "rogue", "name": "Rogue", "hitDie": 8,
+        "savingThrows": [], "startingGear": { "equip": [] }, )" + skillFields + " } ] }";
+    try {
+        loadContent(ContentFiles{{"config.json", stagedConfigJson()}, {"classes.json", classes}});
+    }
+    catch (const ContentError& error) {
+        return error.what();
+    }
+    ADD_FAILURE() << "expected a ContentError";
+    return {};
+}
+
+TEST(RogueData, TheShippedRogueHasItsFeaturesSkillsAndExpertise)
+{
+    const ContentSet content = loadContentDirectory(shippedGameDataDirectory());
+    const auto rogueClass = std::find_if(content.classes.begin(), content.classes.end(),
+        [](const ClassDefinition& definition) { return definition.id == "rogue"; });
+    ASSERT_NE(rogueClass, content.classes.end());
+    std::vector<std::pair<int, std::string>> features;
+    for (const ClassFeature& feature : rogueClass->features) {
+        features.emplace_back(feature.level, feature.id);
+    }
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{1, "sneak_attack"}));
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{1, "expertise"}));
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{2, "cunning_action"}));
+    EXPECT_EQ(rogueClass->expertise.size(), 2u);
+    EXPECT_THAT(rogueClass->expertise, Contains(Skill::Stealth));
+}
+
+TEST(Expertise, ClassSkillDataIsValidated)
+{
+    EXPECT_THAT(skillLoadError(R"("skills": ["stealth", "lockpicking"])"), HasSubstr("skills[1]"));
+    EXPECT_THAT(skillLoadError(R"("skills": ["stealth"], "expertise": ["perception"])"), HasSubstr("expertise[0]"));
 }
 
 } // namespace
