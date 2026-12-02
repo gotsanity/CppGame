@@ -42,6 +42,12 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     }
     pause_.down = pauseDown;
 
+    const bool descendDown = isDown(descend_.virtualKey);
+    if (descendDown && !descend_.down) {
+        commands.emplace_back(DescendCommand{});
+    }
+    descend_.down = descendDown;
+
     bool changed = false;
     for (Key& key : wasd_) {
         const bool down = isDown(key.virtualKey);
