@@ -32,8 +32,16 @@ AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass,
 {
     AttackResult result;
     result.natural = rollD20(random);
-    if (attacker.disadvantage) {
-        const int second = rollD20(random);
+    if (result.natural == naturalMiss && attacker.rerollNaturalOnes) {
+        result.rerolledNaturalOne = true;
+        result.natural = rollD20(random);
+    }
+    if (attacker.disadvantage) { // the second d20 (Lucky rerolls a 1 on it too), then the lower
+        int second = rollD20(random);
+        if (second == naturalMiss && attacker.rerollNaturalOnes) {
+            result.rerolledNaturalOne = true;
+            second = rollD20(random);
+        }
         result.otherNatural = std::max(result.natural, second);
         result.natural = std::min(result.natural, second);
     }

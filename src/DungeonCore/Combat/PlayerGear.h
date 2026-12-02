@@ -44,7 +44,8 @@ struct PlayerWeaponAttack {
 // and
 //   - a versatile weapon in the main hand uses its larger die while the off hand is empty;
 //   - the off-hand attack adds no positive ability modifier to damage (a negative one still counts);
-//   - a heavy weapon in a Small character's hands attacks with disadvantage.
+//   - a heavy weapon in a Small character's hands attacks with disadvantage;
+//   - the racial trait's rerollNaturalOnes (Halfling Lucky) carries onto every attack.
 // The player is proficient with every weapon. `hand` == Off needs a weapon in the off hand
 // (see offHandAttackProblem).
 PlayerWeaponAttack playerWeaponAttack(

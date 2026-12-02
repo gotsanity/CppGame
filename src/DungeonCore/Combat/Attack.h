@@ -15,6 +15,8 @@ struct AttackProfile {
     int attackBonus = 0;
     DiceExpression damage;
     bool disadvantage = false; // roll two d20s and use the lower
+    // Halfling Lucky: a natural 1 is rerolled once and the new roll used.
+    bool rerollNaturalOnes = false;
 };
 
 // The player's attacks (weapon, ability, properties) are worked out in Combat/PlayerGear.h.
@@ -27,6 +29,7 @@ AttackProfile attackProfile(const MonsterAttack& attack);
 // a natural 1 always misses, otherwise d20 + bonus >= AC hits. Damage is only rolled on a hit,
 // and is never below 0.
 struct AttackResult {
+    bool rerolledNaturalOne = false; // a d20 was a 1 and was rerolled (Lucky)
     int natural = 0; // the d20 that counts (the lower one, with disadvantage)
     std::optional<int> otherNatural; // with disadvantage: the d20 that didn't count
     int attackBonus = 0;

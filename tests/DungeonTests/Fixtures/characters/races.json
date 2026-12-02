@@ -8,7 +8,8 @@
     {
       "id": "dwarf", "name": "Dwarf", "speed": 25,
       "abilityBonuses": { "con": 2, "wis": 1 },
-      "trait": { "id": "dwarvenResilience", "name": "Dwarven Resilience", "description": "Resistant to poison." }
+      "trait": { "id": "dwarvenResilience", "name": "Dwarven Resilience", "description": "Resistant to poison.",
+                 "resistances": ["poison"] }
     },
     {
       "id": "elf", "name": "Elf", "speed": 30,
@@ -19,7 +20,8 @@
     {
       "id": "halfling", "name": "Halfling", "speed": 25,
       "abilityBonuses": { "dex": 2, "cha": 1 },
-      "trait": { "id": "lucky", "name": "Lucky", "description": "Reroll natural 1s." }
+      "trait": { "id": "lucky", "name": "Lucky", "description": "Reroll natural 1s.",
+                 "rerollNaturalOnes": true }
     }
   ]
 }

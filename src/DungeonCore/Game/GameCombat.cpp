@@ -6,6 +6,7 @@
 
 #include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
+#include "Combat/Resistance.h"
 #include "Combat/Surprise.h"
 #include "Core/Abilities.h"
 #include "World/LineOfSight.h"
@@ -232,7 +233,12 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     if (!result.hit) {
         return;
     }
-    character_.hitPoints = std::max(0, character_.hitPoints - result.damage);
+    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, character_.trait.resistances);
+    if (taken.resisted) {
+        log_.add(character_.trait.name + ": you resist the " + std::string{toString(*attack->damageType)}
+            + " damage (" + std::to_string(result.damage) + " halved to " + std::to_string(taken.damage) + ").");
+    }
+    character_.hitPoints = std::max(0, character_.hitPoints - taken.damage);
     if (character_.hitPoints == 0) {
         mode_ = GameMode::Dead;
         killer_ = definition.name;
@@ -269,7 +275,11 @@ void Game::playerAttack(Monster& target, Hand hand)
         inventory_.take(ammoSlot, 1);
     }
     const MonsterDefinition& definition = definitionOf(target);
+    // attack.profile carries Lucky (rerollNaturalOnes) on every hand and weapon (Combat/PlayerGear.h).
     const AttackResult result = resolveAttack(attack.profile, armourClassOf(target), *random_);
+    if (result.rerolledNaturalOne) {
+        log_.add(character_.trait.name + ": you reroll a natural 1.");
+    }
     std::string opening = "You attack the " + definition.name;
     if (attack.ranged) {
         opening = "You shoot the " + definition.name + " with your " + attack.weaponName;

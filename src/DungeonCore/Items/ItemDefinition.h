@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/DamageType.h"
 #include "Core/Dice.h"
 
 #include <cstddef>
@@ -46,6 +47,7 @@ struct RangedStats {
 // optional. A "weapon" item without the section is an improvised weapon (1d4, no properties).
 struct WeaponStats {
     DiceExpression damage{1, 4, 0};
+    DamageType damageType = DamageType::Bludgeoning; // JSON "damageType": "slashing" (default bludgeoning)
     bool finesse = false;   // attack and damage use the better of STR and DEX
     bool light = false;     // can go in the off hand, for a bonus-action attack
     bool heavy = false;     // a Small wielder attacks with disadvantage

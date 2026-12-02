@@ -84,6 +84,7 @@ PlayerWeaponAttack playerWeaponAttack(
         attack.profile.disadvantage = stats.heavy && character.small;
     }
     attack.profile.attackBonus = modifier + character.proficiencyBonus;
+    attack.profile.rerollNaturalOnes = character.trait.rerollNaturalOnes; // Halfling Lucky
     damage.modifier += hand == Hand::Off ? std::min(modifier, 0) : modifier;
     attack.profile.damage = damage;
     return attack;

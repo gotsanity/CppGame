@@ -13,6 +13,14 @@ WeaponStats parseWeapon(const JsonFields& fields)
 {
     WeaponStats weapon;
     weapon.damage = fields.requiredDice("damage");
+    if (fields.has("damageType")) {
+        const std::string type = fields.requiredString("damageType");
+        const std::optional<DamageType> parsed = parseDamageType(type);
+        if (!parsed) {
+            fields.fail("damageType", "unknown damage type \"" + type + "\"");
+        }
+        weapon.damageType = *parsed;
+    }
     if (fields.has("properties")) {
         const std::vector<std::string> properties = fields.requiredStringArray("properties");
         for (std::size_t i = 0; i < properties.size(); ++i) {
