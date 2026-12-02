@@ -133,6 +133,15 @@ struct SellCommand {
 // Merchant mode: stop trading and go back to exploring.
 struct LeaveMerchantCommand {};
 
+// Exploring: take this floor's short rest, spending up to `hitDice` hit dice one at a time (each
+// heals d<class hit die> + CON modifier, at least 0); without a number, dice are spent until HP is
+// full or none are left. Spending none still rests (short-rest resources recharge). Refused (with
+// a log line) while any monster is aware of you, outside exploration, or if this floor's rest
+// has been taken. One per floor; descending (a long rest) gives a new one.
+struct ShortRestCommand {
+    std::optional<int> hitDice;
+};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -154,6 +163,7 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
-    CunningActionCommand>;
+    CunningActionCommand,
+    ShortRestCommand>;
 
 } // namespace dungeon
