@@ -1,0 +1,27 @@
+{
+  "default": {
+    "gold": "1d6",
+    "itemChancePercent": 20,
+    "items": [
+      { "item": "potion-of-healing", "weight": 6 },
+      { "item": "potion-of-greater-healing", "weight": 1 },
+      { "item": "dagger", "weight": 2 },
+      { "item": "shortsword", "weight": 1 },
+      { "item": "leather-armour", "weight": 1 },
+      { "item": "shield", "weight": 1 }
+    ]
+  },
+  "monsters": {
+    "rat": { "itemChancePercent": 5, "items": [ { "item": "potion-of-healing" } ] },
+    "goblin": {
+      "gold": "2d6",
+      "itemChancePercent": 30,
+      "items": [
+        { "item": "potion-of-healing", "weight": 4 },
+        { "item": "dagger", "weight": 2 },
+        { "item": "shortsword", "weight": 2 },
+        { "item": "shield", "weight": 1 }
+      ]
+    }
+  }
+}

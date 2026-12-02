@@ -7,6 +7,9 @@
 #include "Entities/PlayerCharacter.h"
 #include "Data/ContentSet.h"
 #include "Entities/Monster.h"
+#include "Game/CharacterCreation.h"
+#include "Items/Inventory.h"
+#include "Items/Item.h"
 #include "Game/Command.h"
 #include "Game/GameMode.h"
 #include "Game/MessageLog.h"
@@ -44,6 +47,13 @@ public:
     // shipped generators (nullptr keeps that choice).
     // For tests that stage exact geometry (see tests/DungeonTests/Support/StagedGame.h).
     Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator);
+    // A run whose character is made from `choice` (see createCharacter): no creation screens.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, const CharacterChoice& choice);
+    // A run that starts in character creation: the six ability scores are rolled at once (4d6
+    // drop lowest, STR to CHA), then ChooseClass/ChooseRace/ConfirmCharacter commands finish
+    // the character (see Snapshot::creation). Throws std::invalid_argument if the content has
+    // no classes or no races.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, StartCharacterCreation);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -60,6 +70,19 @@ public:
     // Floors get their monsters automatically; this is for staging exact scenarios in tests.
     int placeMonster(std::string_view definitionId, Position position);
 
+    // Puts `quantity` of item `itemId` (from items.json) on `position` of the current floor (any
+    // walkable square; several things may share one). Returns its id (as in FloorItemView).
+    // Throws std::invalid_argument for an unknown id, a square that isn't walkable, a quantity
+    // below 1, or more than 1 of an item that doesn't stack. For staging tests; floors get their
+    // items from monster drops.
+    int placeItem(std::string_view itemId, Position position, int quantity = 1);
+    // Puts a pile of `amount` gold on `position`, as placeItem. Returns its id.
+    int placeGold(Position position, int amount);
+    // Puts `quantity` of item `itemId` straight into the inventory (starting gear, merchant
+    // purchases, test staging). Returns false, adding nothing, when it needs a slot and the
+    // inventory is full. Throws as placeItem for a bad id or quantity.
+    bool giveItem(std::string_view itemId, int quantity = 1);
+
     // How far the player reveals outside rooms. Starts at Settings::revealRadius; a character trait
     // overrides it (Elf Keen Senses: 5) through setPlayerRevealRadius, which takes effect from the
     // player's next step and lasts across floors.
@@ -69,7 +92,13 @@ public:
     // The player's combat numbers (abilities, proficiency, HP, AC, speed, weapon). A new game
     // starts with placeholderCharacter(); character creation and equipment replace it here.
     const PlayerCharacter& playerCharacter() const { return character_; }
+    // Also applies the character's racial trait (e.g. a larger reveal radius).
     void setPlayerCharacter(const PlayerCharacter& character);
+
+    // Builds the level-1 character `choice` describes (Entities/CharacterBuilder.h) from this
+    // game's classes and races and makes it the player's; ends character creation if it is
+    // running. Throws std::invalid_argument for an unknown class or race id.
+    void createCharacter(const CharacterChoice& choice);
 
 private:
     void handle(const MoveCommand& command);
@@ -78,6 +107,19 @@ private:
     void handle(const DescendCommand& command);
     void handle(const AttackCommand& command);
     void handle(const EndTurnCommand& command);
+    void handle(const ChooseClassCommand& command);
+    void handle(const ChooseRaceCommand& command);
+    void handle(const ConfirmCharacterCommand& command);
+    // Character creation (Game/GameCharacter.cpp).
+    void updateCreationPreview();
+    const ClassDefinition* findClass(std::string_view id) const;
+    const RaceDefinition* findRace(std::string_view id) const;
+    // How close a monster must come to spot the player: its detection radius, less the
+    // player's trait detection range bonus (never below 0).
+    int detectionRadiusAgainstPlayer(const Monster& monster) const;
+    void handle(const PickUpCommand& command);
+    void handle(const UseItemCommand& command);
+    void handle(const DropItemCommand& command);
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -112,6 +154,8 @@ private:
     // The player attacks `target`, which isn't in the fight yet: the surprise rule
     // (Combat/Surprise.h) decides whether it loses its first turn, and it becomes aware.
     void checkSurprise(Monster& target);
+    // Has this monster had a turn in the current fight yet? (False outside a fight.)
+    bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
     // Ends combat if no aware monster is left. Returns true if it did.
     bool endCombatIfNoHostiles();
@@ -129,6 +173,17 @@ private:
     // (corridors, caves), every square within the player's reveal radius.
     void revealAroundPlayer();
     void stepPlayer(Direction direction, bool reportBump);
+    // Items (Items/): the orchestration is in GameItems.cpp.
+    // Picks up everything on the player's square; `reportNothing` logs when there is nothing.
+    void pickUpHere(bool reportNothing);
+    // A dead monster's drop (from its loot table) lands on its square.
+    void dropLoot(const Monster& monster);
+    // The item `itemId` names, after checking `quantity` suits it (throws std::invalid_argument).
+    std::size_t itemDefinitionFor(std::string_view itemId, int quantity) const;
+    // Puts `item` (or, with gold > 0, a pile of that much gold) on `position`; returns its id.
+    int addFloorItem(Position position, const Item& item, int gold = 0);
+    std::vector<FloorItemView> floorItemViews() const;
+    std::vector<InventorySlotView> inventoryView() const;
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
@@ -153,6 +208,10 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     std::string killer_;                 // Dead mode: who killed the player
+    std::optional<CreationView> creation_; // CharacterCreation mode only
+    Inventory inventory_;
+    std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
+    int nextFloorItemId_ = 1;
 };
 
 } // namespace dungeon

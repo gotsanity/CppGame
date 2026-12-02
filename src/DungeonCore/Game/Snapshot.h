@@ -1,8 +1,10 @@
 #pragma once
 
 #include "Combat/Encounter.h"
+#include "Game/CharacterCreation.h"
 #include "Game/GameMode.h"
 #include "Game/PlayerStats.h"
+#include "Items/ItemDefinition.h"
 #include "World/Floor.h"
 #include "World/Position.h"
 #include "World/RevealMap.h"
@@ -22,6 +24,25 @@ struct MonsterView {
     Position position;
     int hitPoints = 0;
     bool aware = false;   // has it noticed the player? (unaware monsters can be surprised)
+};
+
+// Something lying on a revealed square of the current floor: an item stack or a pile of gold.
+struct FloorItemView {
+    int id = 0;
+    std::string name; // "gold" for a pile of gold
+    char glyph = '?'; // '$' for gold
+    Position position;
+    int quantity = 1; // gold: the number of gold pieces
+    bool gold = false;
+};
+
+// One inventory slot (Snapshot::inventory[i] is slot i, as UseItemCommand/DropItemCommand use).
+struct InventorySlotView {
+    std::string name;
+    char glyph = '?';
+    ItemKind kind = ItemKind::Misc;
+    int quantity = 1;
+    bool usable = false; // UseItemCommand does something with it (a potion)
 };
 
 // One place in the initiative order.
@@ -58,6 +79,12 @@ struct Snapshot {
     std::optional<CombatView> combat;
     // Dead mode: what killed the player ("goblin"); empty while alive.
     std::string killer;
+    // Set only in CharacterCreation mode: the rolls, the choices and the resulting character.
+    std::optional<CreationView> creation;
+    // Items and gold on revealed squares of the current floor (hidden ones are left out).
+    std::vector<FloorItemView> items;
+    // The player's pack, slot by slot (at most Inventory::capacity slots).
+    std::vector<InventorySlotView> inventory;
 };
 
 } // namespace dungeon

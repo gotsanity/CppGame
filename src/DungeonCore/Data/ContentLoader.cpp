@@ -1,6 +1,7 @@
 #include "Data/ContentLoader.h"
 
 #include "Data/ContentError.h"
+#include "Data/ItemContent.h"
 #include "Data/JsonFields.h"
 #include "World/FloorGeneratorSelection.h"
 
@@ -8,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 #include <span>
+#include <string_view>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -20,6 +22,10 @@ namespace {
 
 constexpr const char* configFile = "config.json";
 constexpr const char* monstersFile = "monsters.json";
+constexpr const char* classesFile = "classes.json";
+constexpr const char* racesFile = "races.json";
+constexpr const char* itemsFile = "items.json";
+constexpr const char* lootFile = "loot.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -347,6 +353,132 @@ std::vector<MonsterDefinition> parseMonsters(const JsonFields& fields, const Set
     return monsters;
 }
 
+// "str", "dex", "con", "int", "wis" or "cha" (the keys used in "abilities" objects).
+Ability parseAbilityName(const JsonFields& fields, std::string_view key, const std::string& name)
+{
+    constexpr std::pair<const char*, Ability> names[]{
+        {"str", Ability::Strength}, {"dex", Ability::Dexterity}, {"con", Ability::Constitution},
+        {"int", Ability::Intelligence}, {"wis", Ability::Wisdom}, {"cha", Ability::Charisma},
+    };
+    for (const auto& [text, ability] : names) {
+        if (name == text) {
+            return ability;
+        }
+    }
+    fields.fail(key, "expected an ability (str, dex, con, int, wis or cha), got \"" + name + "\"");
+}
+
+// Ability bonuses: any of "str" ... "cha", each defaulting to 0.
+AbilityScores parseAbilityBonuses(const JsonFields& fields)
+{
+    for (const std::string& key : fields.keys()) {
+        parseAbilityName(fields, key, key); // rejects unknown keys
+    }
+    const auto bonus = [&](const char* key) { return fields.has(key) ? fields.requiredInt(key) : 0; };
+    return AbilityScores{bonus("str"), bonus("dex"), bonus("con"), bonus("int"), bonus("wis"), bonus("cha")};
+}
+
+StartingGear parseStartingGear(const JsonFields& fields)
+{
+    StartingGear gear;
+    const JsonFields weapon = fields.requiredObject("weapon");
+    gear.weapon.name = weapon.requiredString("name");
+    gear.weapon.damage = weapon.requiredDice("damage");
+    gear.weapon.ability = parseAbilityName(weapon, "ability", weapon.requiredString("ability"));
+
+    // Optional: no armour means AC 10 + DEX modifier.
+    if (fields.has("armour")) {
+        const JsonFields armour = fields.requiredObject("armour");
+        StartingArmour worn;
+        worn.name = armour.requiredString("name");
+        worn.baseArmourClass = armour.requiredPositiveInt("baseArmourClass");
+        // Optional: without a cap (light armour) the whole DEX modifier counts.
+        if (armour.has("maxDexterityBonus")) {
+            worn.maxDexterityBonus = armour.requiredInt("maxDexterityBonus");
+            if (*worn.maxDexterityBonus < 0) {
+                armour.fail("maxDexterityBonus",
+                    "must not be negative, got " + std::to_string(*worn.maxDexterityBonus));
+            }
+        }
+        gear.armour = worn;
+    }
+    if (fields.has("shield")) {
+        const JsonFields shield = fields.requiredObject("shield");
+        gear.shield = StartingShield{shield.requiredString("name"), shield.requiredPositiveInt("armourClassBonus")};
+    }
+    gear.items = fields.has("items") ? fields.requiredStringArray("items") : std::vector<std::string>{};
+    return gear;
+}
+
+ClassDefinition parseClass(const JsonFields& fields)
+{
+    ClassDefinition definition;
+    definition.id = fields.requiredString("id");
+    definition.name = fields.requiredString("name");
+    definition.hitDie = fields.requiredInt("hitDie");
+    constexpr int hitDice[]{6, 8, 10, 12};
+    if (std::find(std::begin(hitDice), std::end(hitDice), definition.hitDie) == std::end(hitDice)) {
+        fields.fail("hitDie", "must be 6, 8, 10 or 12, got " + std::to_string(definition.hitDie));
+    }
+    const std::vector<std::string> saves = fields.requiredStringArray("savingThrows");
+    for (std::size_t i = 0; i < saves.size(); ++i) {
+        definition.savingThrows.push_back(
+            parseAbilityName(fields, "savingThrows[" + std::to_string(i) + "]", saves[i]));
+    }
+    definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"));
+    return definition;
+}
+
+RacialTrait parseTrait(const JsonFields& fields)
+{
+    RacialTrait trait;
+    trait.id = fields.requiredString("id");
+    trait.name = fields.requiredString("name");
+    trait.description = fields.requiredString("description");
+    // Optional effects (see Entities/RacialTrait.h).
+    if (fields.has("revealRadius")) {
+        trait.revealRadius = fields.requiredPositiveInt("revealRadius");
+    }
+    if (fields.has("detectionRangeBonus")) {
+        trait.detectionRangeBonus = fields.requiredInt("detectionRangeBonus");
+        if (trait.detectionRangeBonus < 0) {
+            fields.fail("detectionRangeBonus", "must not be negative, got " + std::to_string(trait.detectionRangeBonus));
+        }
+    }
+    if (fields.has("surprisesUnreadyFoes")) {
+        trait.surprisesUnreadyFoes = fields.requiredBool("surprisesUnreadyFoes");
+    }
+    return trait;
+}
+
+RaceDefinition parseRace(const JsonFields& fields)
+{
+    RaceDefinition definition;
+    definition.id = fields.requiredString("id");
+    definition.name = fields.requiredString("name");
+    definition.speed = fields.requiredPositiveInt("speed");
+    definition.abilityBonuses = parseAbilityBonuses(fields.requiredObject("abilityBonuses"));
+    definition.trait = parseTrait(fields.requiredObject("trait"));
+    return definition;
+}
+
+// Every element of the array `key`, parsed by `parse`; ids must be unique.
+template <typename Definition, typename Parse>
+std::vector<Definition> parseDefinitions(const JsonFields& fields, std::string_view key, Parse parse)
+{
+    std::vector<Definition> definitions;
+    for (const JsonFields& entry : fields.requiredObjectArray(key)) {
+        Definition definition = parse(entry);
+        const bool duplicate = std::any_of(definitions.begin(), definitions.end(),
+            [&](const Definition& earlier) { return earlier.id == definition.id; });
+        if (duplicate) {
+            entry.fail("id", "duplicate id \"" + definition.id + "\"");
+        }
+        definitions.push_back(std::move(definition));
+    }
+    return definitions;
+}
+
 // Reads every *.json file directly inside `directory`, keyed by file name.
 ContentFiles readJsonFiles(const std::filesystem::path& directory)
 {
@@ -380,6 +512,25 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto monsters = files.find(monstersFile); monsters != files.end()) {
         const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
         content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
+    }
+    // Optional: without classes.json / races.json a game can't run character creation.
+    if (const auto classes = files.find(classesFile); classes != files.end()) {
+        const nlohmann::json classesJson = parseDataFile(classesFile, classes->second);
+        content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes", parseClass);
+    }
+    if (const auto races = files.find(racesFile); races != files.end()) {
+        const nlohmann::json racesJson = parseDataFile(racesFile, races->second);
+        content.races = parseDefinitions<RaceDefinition>(JsonFields{racesJson, racesFile}, "races", parseRace);
+    }
+
+    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
+    if (const auto items = files.find(itemsFile); items != files.end()) {
+        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
+        content.items = parseItems(JsonFields{itemsJson, itemsFile});
+    }
+    if (const auto loot = files.find(lootFile); loot != files.end()) {
+        const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
+        content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);
     }
     return content;
 }

@@ -57,7 +57,7 @@ void Game::checkDetection()
     }
     std::vector<int> spotted;
     for (Monster& monster : monsters_) {
-        if (!monster.aware && gridDistance(monster.position, player_) <= definitionOf(monster).detectionRadius
+        if (!monster.aware && gridDistance(monster.position, player_) <= detectionRadiusAgainstPlayer(monster)
             && hasLineOfSight(floor_, monster.position, player_)) {
             monster.aware = true;
             spotted.push_back(monster.id);
@@ -255,6 +255,9 @@ void Game::playerAttack(Monster& target)
             encounter_->join(rollInitiativeFor(target.id));
         }
     }
+    else {
+        checkSurprise(target); // already in the fight: only a trait (Keen Senses) can surprise it
+    }
     if (!result.hit) {
         return;
     }
@@ -263,6 +266,7 @@ void Game::playerAttack(Monster& target)
         return;
     }
     log_.add("The " + definition.name + " dies.");
+    dropLoot(target);
     encounter_->leave(target.id);
     const int deadId = target.id;
     std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
@@ -294,11 +298,33 @@ void Game::attackFromExploration(Monster& target)
 
 void Game::checkSurprise(Monster& target)
 {
-    target.surprised = isSurprised(SurpriseCheck{character_, definitionOf(target), target.aware});
+    const bool surprised =
+        isSurprised(SurpriseCheck{character_, definitionOf(target), target.aware, hasActedThisFight(target.id)});
     target.aware = true;
-    if (target.surprised) {
+    if (surprised && !target.surprised) {
+        target.surprised = true;
         log_.add("You catch the " + definitionOf(target).name + " by surprise!");
     }
+}
+
+bool Game::hasActedThisFight(int monsterId) const
+{
+    if (!encounter_ || !encounter_->contains(monsterId)) {
+        return false;
+    }
+    if (encounter_->round() > 1) {
+        return true;
+    }
+    // Round 1: it has acted if it comes before the active combatant in the order.
+    for (const InitiativeEntry& entry : encounter_->order()) {
+        if (entry.combatant == encounter_->active()) {
+            return false;
+        }
+        if (entry.combatant == monsterId) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Game::combatStep(Direction direction)
@@ -321,6 +347,7 @@ void Game::combatStep(Direction direction)
     }
     player_ = target;
     revealAroundPlayer();
+    pickUpHere(false); // picking things up is free
     checkDetection();
 }
 

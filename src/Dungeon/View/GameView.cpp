@@ -2,6 +2,7 @@
 
 #include "Display/ScreenLayout.h"
 #include "Display/Viewport.h"
+#include "Items/Inventory.h"
 
 #include <cstddef>
 #include <string>
@@ -58,6 +59,13 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
             frame.put(area.left + column, area.top + row, glyphFor(tile), attributes);
         }
     }
+    for (const FloorItemView& item : snapshot.items) { // under the monsters
+        const Position square = view.toScreen(item.position);
+        if (square.x >= 0 && square.y >= 0 && square.x < area.width && square.y < area.height) {
+            frame.put(area.left + square.x, area.top + square.y, static_cast<wchar_t>(item.glyph),
+                item.gold ? console::colour::yellow : console::colour::cyan);
+        }
+    }
     for (const MonsterView& monster : snapshot.monsters) {
         const Position square = view.toScreen(monster.position);
         if (square.x >= 0 && square.y >= 0 && square.x < area.width && square.y < area.height) {
@@ -66,6 +74,26 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
     }
     const Position player = view.toScreen(snapshot.playerPosition);
     frame.put(area.left + player.x, area.top + player.y, L'@', console::colour::yellow);
+}
+
+// The inventory screen, in place of the map view: one line per slot, the cursor's highlighted.
+void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const InventoryScreen& screen)
+{
+    const ScreenRect& area = layout::map;
+    textIn(frame, area, 1, "Inventory (" + std::to_string(snapshot.inventory.size()) + " / " + std::to_string(Inventory::capacity) + ")", console::colour::white);
+    if (snapshot.inventory.empty()) {
+        textIn(frame, area, 3, "Your pack is empty.", console::colour::darkGrey);
+    }
+    for (std::size_t i = 0; i < snapshot.inventory.size(); ++i) {
+        const InventorySlotView& slot = snapshot.inventory[i];
+        std::string line = std::string(1, static_cast<char>('a' + i)) + ") " + std::string(1, slot.glyph) + " " + slot.name;
+        if (slot.quantity > 1) {
+            line += " x" + std::to_string(slot.quantity);
+        }
+        const bool selected = static_cast<int>(i) == screen.cursor;
+        textIn(frame, area, 3 + static_cast<int>(i), line, selected ? console::colour::highlight : console::colour::white);
+    }
+    textIn(frame, area, area.height - 1, "W/S: select  E: use  X: drop  I/Esc: close", console::colour::darkGrey);
 }
 
 // The "Combat!" notice, centred on the top row of the map view while combat lasts.
@@ -109,6 +137,9 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
     const WORD value = console::colour::white;
     int row = 0;
 
+    if (!stats.className.empty()) {
+        textIn(frame, area, row++, stats.raceName + " " + stats.className, console::colour::yellow);
+    }
     textIn(frame, area, row++, "HP    " + std::to_string(stats.hp) + " / " + std::to_string(stats.maxHp), value);
     textIn(frame, area, row++, "AC    " + std::to_string(stats.armourClass), value);
     textIn(frame, area, row++, "Level " + std::to_string(stats.level), value);
@@ -135,13 +166,15 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
         textIn(frame, area, area.height - 1, "P: resume  Esc: quit", label);
     }
     else if (snapshot.mode == GameMode::Combat) {
-        textIn(frame, area, area.height - 3, "WASD: step / bump to attack", label);
-        textIn(frame, area, area.height - 2, "F: attack  Space: end turn", label);
+        textIn(frame, area, area.height - 4, "WASD: step / bump to attack", label);
+        textIn(frame, area, area.height - 3, "F: attack  Space: end turn", label);
+        textIn(frame, area, area.height - 2, "G: pick up  I: inventory", label);
         textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }
     else {
-        textIn(frame, area, area.height - 3, ">: descend (on the stairs)", label);
-        textIn(frame, area, area.height - 2, "WASD: move (2 keys: diagonal)", label);
+        textIn(frame, area, area.height - 4, ">: descend (on the stairs)", label);
+        textIn(frame, area, area.height - 3, "WASD: move (2 keys: diagonal)", label);
+        textIn(frame, area, area.height - 2, "G: pick up  I: inventory", label);
         textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }
 }
@@ -176,14 +209,20 @@ void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, con
 
 } // namespace
 
-void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages)
+void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages,
+    const InventoryScreen& inventory)
 {
     frame.clear();
     if (snapshot.mode == GameMode::Dead) {
         drawDeathScreen(frame, snapshot, messages);
         return;
     }
-    drawMap(frame, snapshot);
+    if (inventory.open) {
+        drawInventory(frame, snapshot, inventory);
+    }
+    else {
+        drawMap(frame, snapshot);
+    }
     if (snapshot.mode == GameMode::Combat) {
         drawCombatBanner(frame);
     }
