@@ -326,6 +326,9 @@ RacialTrait parseTrait(const JsonFields& fields)
             fields.fail("detectionRangeBonus", "must not be negative, got " + std::to_string(trait.detectionRangeBonus));
         }
     }
+    if (fields.has("surprisesUnreadyFoes")) {
+        trait.surprisesUnreadyFoes = fields.requiredBool("surprisesUnreadyFoes");
+    }
     return trait;
 }
 

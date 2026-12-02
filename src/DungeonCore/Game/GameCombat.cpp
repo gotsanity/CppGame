@@ -214,6 +214,9 @@ void Game::playerAttack(Monster& target)
             encounter_->join(rollInitiativeFor(target.id));
         }
     }
+    else {
+        checkSurprise(target); // already in the fight: only a trait (Keen Senses) can surprise it
+    }
     if (!result.hit) {
         return;
     }
@@ -246,11 +249,33 @@ void Game::attackFromExploration(Monster& target)
 
 void Game::checkSurprise(Monster& target)
 {
-    target.surprised = isSurprised(SurpriseCheck{character_, definitionOf(target), target.aware});
+    const bool surprised =
+        isSurprised(SurpriseCheck{character_, definitionOf(target), target.aware, hasActedThisFight(target.id)});
     target.aware = true;
-    if (target.surprised) {
+    if (surprised && !target.surprised) {
+        target.surprised = true;
         log_.add("You catch the " + definitionOf(target).name + " by surprise!");
     }
+}
+
+bool Game::hasActedThisFight(int monsterId) const
+{
+    if (!encounter_ || !encounter_->contains(monsterId)) {
+        return false;
+    }
+    if (encounter_->round() > 1) {
+        return true;
+    }
+    // Round 1: it has acted if it comes before the active combatant in the order.
+    for (const InitiativeEntry& entry : encounter_->order()) {
+        if (entry.combatant == encounter_->active()) {
+            return false;
+        }
+        if (entry.combatant == monsterId) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void Game::combatStep(Direction direction)

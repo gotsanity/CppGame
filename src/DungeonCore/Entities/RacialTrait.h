@@ -17,6 +17,9 @@ struct RacialTrait {
     // every monster's detection radius against this character is this much smaller (never below
     // 0), so a monster with radius 6 must come within 4 squares to spot a Keen Senses elf.
     int detectionRangeBonus = 0;
+    // Easier surprise (Keen Senses): attacking a monster that has noticed the character but
+    // hasn't yet had a turn in the fight still surprises it (Combat/Surprise.h).
+    bool surprisesUnreadyFoes = false;
 };
 
 } // namespace dungeon

@@ -147,6 +147,8 @@ TEST(Character, TheShippedElfHasKeenSenses)
         CharacterChoice{rolled, "wizard", "elf"}};
     EXPECT_EQ(game.snapshot().stats.traitName, "Keen Senses");
     EXPECT_EQ(game.playerRevealRadius(), 5);
+    EXPECT_EQ(game.playerCharacter().trait.detectionRangeBonus, 2);
+    EXPECT_TRUE(game.playerCharacter().trait.surprisesUnreadyFoes);
 }
 
 } // namespace

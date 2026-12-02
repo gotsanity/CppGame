@@ -132,6 +132,8 @@ private:
     // The player attacks `target`, which isn't in the fight yet: the surprise rule
     // (Combat/Surprise.h) decides whether it loses its first turn, and it becomes aware.
     void checkSurprise(Monster& target);
+    // Has this monster had a turn in the current fight yet? (False outside a fight.)
+    bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker);
     bool isPlayersTurn() const;
     void combatStep(Direction direction);

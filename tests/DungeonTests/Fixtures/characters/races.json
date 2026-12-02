@@ -14,7 +14,7 @@
       "id": "elf", "name": "Elf", "speed": 30,
       "abilityBonuses": { "dex": 2, "int": 1 },
       "trait": { "id": "keenSenses", "name": "Keen Senses", "description": "Sharp senses.",
-                 "revealRadius": 5, "detectionRangeBonus": 2 }
+                 "revealRadius": 5, "detectionRangeBonus": 2, "surprisesUnreadyFoes": true }
     },
     {
       "id": "halfling", "name": "Halfling", "speed": 25,

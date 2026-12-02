@@ -21,8 +21,8 @@
       "abilityBonuses": { "dex": 2, "int": 1 },
       "trait": {
         "id": "keenSenses", "name": "Keen Senses",
-        "description": "Reveal radius 5; monsters must come 2 squares closer to spot you.",
-        "revealRadius": 5, "detectionRangeBonus": 2
+        "description": "Reveal radius 5; monsters must come 2 squares closer to spot you; in a first round you surprise foes yet to act.",
+        "revealRadius": 5, "detectionRangeBonus": 2, "surprisesUnreadyFoes": true
       }
     },
     {
