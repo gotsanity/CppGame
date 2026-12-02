@@ -17,6 +17,8 @@ inline constexpr WORD red = FOREGROUND_RED | FOREGROUND_INTENSITY;
 inline constexpr WORD cyan = FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
 inline constexpr WORD highlight = BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_BLUE; // black on grey
 inline constexpr WORD combatBanner = grey | FOREGROUND_INTENSITY | BACKGROUND_RED;
+inline constexpr WORD target = BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_INTENSITY; // black on yellow
+inline constexpr WORD areaPreview = white | BACKGROUND_RED; // an area effect would reach this square
 } // namespace colour
 
 // An off-screen grid of characters and colour attributes. A whole frame is drawn here,

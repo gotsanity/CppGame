@@ -15,9 +15,10 @@ namespace dungeon::input {
 // WASD resolve to one of eight directions: two keys pressed within the chord window give a
 // diagonal. The facade only ever sees the result: MoveCommand when the held direction changes
 // (the facade repeats it at the movement interval), StopMovingCommand when all keys are released.
-// P toggles pause; the '.'/'>' key descends; F attacks (the nearest monster in reach); Space
-// ends the turn in combat; B makes the off-hand (bonus action) attack; G picks up; I opens the
-// inventory screen; Esc requests quit.
+// P toggles pause; the '.'/'>' key descends; F attacks (choosing a target when more than one is
+// valid, see setTargeting); Space ends the turn in combat; B makes the off-hand (bonus action)
+// attack, choosing likewise; G picks up; R takes the floor's short rest (hit dice until HP is
+// full); I opens the inventory screen; Esc requests quit.
 //
 // While the inventory screen is open (setInventoryOpen), WASD don't move: W/S, E (use or
 // equip), R (equip in the off hand), X (drop), 1-7 (unequip that equipment slot) and I/Esc
@@ -62,6 +63,9 @@ public:
     // The shop-screen keys pressed during the last poll.
     const std::vector<ShopKey>& shopKeys() const { return shopKeys_; }
     void setShopOpen(bool open) { shopOpen_ = open; }
+    // While the game is targeting (Snapshot::targeting), WASD don't move: Tab / Shift+Tab pick the
+    // next / previous target, Enter confirms, Esc cancels (instead of quitting), P pauses.
+    void setTargeting(bool targeting) { targeting_ = targeting; }
 
     bool quitRequested() const { return quit_; }
 
@@ -78,6 +82,7 @@ private:
     static bool wasPressed(Key& key);
     void pollInventoryScreen(std::vector<Command>& commands);
     void pollShopScreen(std::vector<Command>& commands);
+    void pollTargeting(std::vector<Command>& commands);
     // A screen (inventory, shop) is taking over WASD: stop any held move first.
     void suspendMovement(std::vector<Command>& commands);
 
@@ -88,6 +93,7 @@ private:
     Key attack_{'F'};
     Key endTurn_{0x20}; // VK_SPACE
     Key pickUp_{'G'};
+    Key shortRest_{'R'}; // short rest: spends hit dice until HP is full
     Key inventory_{'I'};
     Key escape_{0x1B}; // VK_ESCAPE
     Key use_{'E'};
@@ -97,6 +103,9 @@ private:
     std::array<Key, 7> unequip_{{{'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}}};
     bool inventoryOpen_ = false;
     bool shopOpen_ = false;
+    bool targeting_ = false;
+    Key tab_{0x09};   // VK_TAB
+    Key enter_{0x0D}; // VK_RETURN
     std::vector<ShopKey> shopKeys_;
     bool movementSuspended_ = false; // the inventory screen took over WASD
     std::vector<InventoryKey> inventoryKeys_;

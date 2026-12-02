@@ -88,6 +88,7 @@ void Game::enterFloor(int depth)
     player_ = generated.start;
     depth_ = depth;
     floorItems_.clear(); // items left on the floor go with it
+    shortRestTaken_ = false; // every floor has its own short rest
     revealAroundPlayer();
     placeMerchantOnFloor(seed, generated.start, generated.downStair);
     placeMonstersOnFloor(seed);
@@ -189,14 +190,22 @@ void Game::submit(const Command& command)
     if (creationCommand != (mode_ == GameMode::CharacterCreation)) {
         return;
     }
+    // While targeting, only the targeting commands (and pause) do anything.
+    const bool targetingCommand = std::holds_alternative<NextTargetCommand>(command)
+        || std::holds_alternative<PreviousTargetCommand>(command)
+        || std::holds_alternative<ConfirmTargetCommand>(command)
+        || std::holds_alternative<CancelTargetingCommand>(command);
+    if (targeting_ && !targetingCommand && !std::holds_alternative<PauseCommand>(command)) {
+        return;
+    }
     std::visit([this](const auto& concrete) { handle(concrete); }, command);
 }
 
 void Game::advanceTicks(int ticks)
 {
     assert(ticks >= 0);
-    // Real time only runs while exploring: paused and combat both freeze the simulation.
-    for (int i = 0; i < ticks && !paused_ && mode_ == GameMode::Exploration; ++i) {
+    // Real time only runs while exploring: paused, aiming and combat all freeze the simulation.
+    for (int i = 0; i < ticks && !paused_ && !targeting_ && mode_ == GameMode::Exploration; ++i) {
         advanceOneTick();
     }
 }
@@ -269,6 +278,8 @@ Snapshot Game::snapshot() const
     stats.proficiencyBonus = character_.proficiencyBonus;
     stats.level = character_.level;
     fillLevellingStats(stats); // XP, hit dice, pending improvements (GameLevelling.cpp)
+    stats.resources = character_.resources.all();
+    stats.shortRestAvailable = !shortRestTaken_;
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {
@@ -285,6 +296,7 @@ Snapshot Game::snapshot() const
         shopView()};
     snapshot.seed = random_->seed();
     snapshot.finishedRun = finishedRun();
+    snapshot.targeting = targetingView();
     return snapshot;
 }
 
@@ -336,6 +348,7 @@ void Game::handle(const DescendCommand&)
         log_.add("There is no way down here.");
         return;
     }
+    takeLongRest(); // the way down is a long rest (GameRest.cpp), logged before the arrival
     enterFloor(depth_ + 1);
     log_.add("You descend to depth " + std::to_string(depth_) + ".");
 }

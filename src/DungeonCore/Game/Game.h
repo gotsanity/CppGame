@@ -3,6 +3,7 @@
 #include "Combat/Encounter.h"
 #include "Combat/MonsterAi.h"
 #include "Combat/PlayerGear.h"
+#include "Combat/Targeting.h"
 #include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
 #include "Entities/PlayerCharacter.h"
@@ -18,6 +19,7 @@
 #include "Game/PlayerStats.h"
 #include "Game/Settings.h"
 #include "Game/Snapshot.h"
+#include "Game/TargetAction.h"
 #include "World/Floor.h"
 #include "World/FloorGenerator.h"
 #include "World/Position.h"
@@ -165,6 +167,29 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Targeting (Combat/Targeting.h): the orchestration is in GameTargeting.cpp.
+    void handle(const TargetAttackCommand& command);
+    void handle(const NextTargetCommand& command);
+    void handle(const PreviousTargetCommand& command);
+    void handle(const ConfirmTargetCommand& command);
+    void handle(const CancelTargetingCommand& command);
+    // The generic entry point for anything that needs a creature as its target ("a creature
+    // within range R for action X"): with no valid target, logs `noTargetMessage` and returns;
+    // with exactly one and no area, resolves `action` on it at once; otherwise starts targeting
+    // with the last target preselected if valid (else the nearest) and logs the selection. The
+    // caller checks beforehand that the action can be paid for (turn, action, ammo, slot).
+    void requestTarget(const TargetingRequest& request, const TargetAction& action, const std::string& noTargetMessage);
+    // The valid targets for `request` from where the player stands, nearest first.
+    std::vector<int> validTargetsFor(const TargetingRequest& request) const;
+    void selectTarget(std::size_t index); // while targeting: select candidates[index] and log it
+    void resolveTargetAction(const WeaponAttackAction& action, Monster& target);
+    std::optional<TargetingView> targetingView() const;
+    // Rests (Entities/Rest.h): the orchestration is in GameRest.cpp.
+    void handle(const ShortRestCommand& command);
+    // Why a short rest isn't allowed now, or nullopt if it is.
+    std::optional<std::string> shortRestRefusal() const;
+    // Descending: the automatic long rest.
+    void takeLongRest();
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -286,6 +311,16 @@ private:
     std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
     int nextFloorItemId_ = 1;
     std::optional<Merchant> merchant_; // on the current floor; replaced by enterFloor
+    bool shortRestTaken_ = false;      // this floor's short rest is used; enterFloor resets it
+    // Targeting in progress: what for, the valid targets (nearest first) and the selected one.
+    struct TargetingState {
+        TargetingRequest request;
+        TargetAction action;
+        std::vector<int> candidates;
+        std::size_t selected = 0;
+    };
+    std::optional<TargetingState> targeting_;
+    std::optional<int> lastTargetId_; // the monster the player last attacked or targeted
 };
 
 } // namespace dungeon
