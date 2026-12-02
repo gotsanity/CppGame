@@ -84,6 +84,15 @@ int JsonFields::requiredPositiveInt(std::string_view key) const
     return value;
 }
 
+double JsonFields::requiredNumber(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_number()) {
+        fail(key, "expected a number, got " + describeType(value));
+    }
+    return value.get<double>();
+}
+
 bool JsonFields::requiredBool(std::string_view key) const
 {
     const nlohmann::json& value = required(key);

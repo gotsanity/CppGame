@@ -10,6 +10,7 @@
 #include "Game/CharacterCreation.h"
 #include "Items/Inventory.h"
 #include "Items/Item.h"
+#include "Items/Merchant.h"
 #include "Game/Command.h"
 #include "Game/GameMode.h"
 #include "Game/MessageLog.h"
@@ -83,6 +84,15 @@ public:
     // inventory is full. Throws as placeItem for a bad id or quantity.
     bool giveItem(std::string_view itemId, int quantity = 1);
 
+    // Where the merchant stands on the current floor, revealed or not; nullopt on floors without
+    // one. Floors whose depth is a multiple of Settings::merchant.everyFloors get one
+    // automatically, in a region away from the start and the down-stair.
+    std::optional<Position> merchantPosition() const;
+    // Puts the merchant (with stock rolled for the current depth) on `position`, replacing any
+    // merchant already on the floor. Throws std::invalid_argument for a square that isn't free
+    // walkable floor. For staging tests.
+    void placeMerchant(Position position);
+
     // How far the player reveals outside rooms. Starts at Settings::revealRadius; a character trait
     // overrides it (Elf Keen Senses: 5) through setPlayerRevealRadius, which takes effect from the
     // player's next step and lasts across floors.
@@ -120,6 +130,9 @@ private:
     void handle(const PickUpCommand& command);
     void handle(const UseItemCommand& command);
     void handle(const DropItemCommand& command);
+    void handle(const BuyCommand& command);
+    void handle(const SellCommand& command);
+    void handle(const LeaveMerchantCommand& command);
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -187,6 +200,15 @@ private:
     // Dead mode: the run as the graveyard records it; otherwise empty. Game writes no files: the
     // executable passes this to the graveyard (Graveyard/GraveyardRecorder.h).
     std::optional<RunRecord> finishedRun() const;
+    // Merchant (Items/Merchant.h): the orchestration is in GameMerchant.cpp.
+    // On a merchant floor, puts the merchant in a region chosen from the floor seed.
+    void placeMerchantOnFloor(std::uint64_t floorSeed, Position start, Position downStair);
+    bool isMerchantAt(Position position) const;
+    // Walking into the merchant: start trading.
+    void openShop();
+    // False (with a log line) unless the player is trading.
+    bool checkTrading();
+    std::optional<ShopView> shopView() const;
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
@@ -215,6 +237,7 @@ private:
     Inventory inventory_;
     std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
     int nextFloorItemId_ = 1;
+    std::optional<Merchant> merchant_; // on the current floor; replaced by enterFloor
 };
 
 } // namespace dungeon

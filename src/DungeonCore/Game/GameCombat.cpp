@@ -6,6 +6,7 @@
 
 #include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
+#include "Combat/Resistance.h"
 #include "Combat/Surprise.h"
 #include "Core/Abilities.h"
 #include "World/LineOfSight.h"
@@ -229,7 +230,12 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     if (!result.hit) {
         return;
     }
-    character_.hitPoints = std::max(0, character_.hitPoints - result.damage);
+    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, character_.trait.resistances);
+    if (taken.resisted) {
+        log_.add(character_.trait.name + ": you resist the " + std::string{toString(*attack->damageType)}
+            + " damage (" + std::to_string(result.damage) + " halved to " + std::to_string(taken.damage) + ").");
+    }
+    character_.hitPoints = std::max(0, character_.hitPoints - taken.damage);
     if (character_.hitPoints == 0) {
         mode_ = GameMode::Dead;
         killer_ = definition.name;
@@ -246,7 +252,12 @@ void Game::playerAttack(Monster& target)
         return;
     }
     const MonsterDefinition& definition = definitionOf(target);
-    const AttackResult result = resolveAttack(weaponAttack(character_), armourClassOf(target), *random_);
+    AttackProfile profile = weaponAttack(character_);
+    profile.rerollNaturalOnes = character_.trait.rerollNaturalOnes;
+    const AttackResult result = resolveAttack(profile, armourClassOf(target), *random_);
+    if (result.rerolledNaturalOne) {
+        log_.add(character_.trait.name + ": you reroll a natural 1.");
+    }
     log_.add(describeAttack("You attack the " + definition.name, result));
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight, maybe surprised.
@@ -339,6 +350,10 @@ void Game::combatStep(Direction direction)
     }
     if (!floor_.isWalkable(target)) {
         log_.add("You bump into a wall.");
+        return;
+    }
+    if (isMerchantAt(target)) {
+        log_.add("The merchant won't trade in the middle of a fight.");
         return;
     }
     if (!encounter_->budget().spendMovement()) {

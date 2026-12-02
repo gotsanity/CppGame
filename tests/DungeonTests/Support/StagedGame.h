@@ -26,6 +26,9 @@ enum class StagedLayout {
     OneRoom,
     // No regions: the player reveals only within the reveal radius, like in a corridor.
     Corridor,
+    // Squares marked with a digit '1'-'9' are floor, and each digit's squares form one Room;
+    // every other walkable square (including '@' and '>') belongs to no region.
+    NumberedRooms,
 };
 
 class StagedFloorGenerator : public FloorGenerator {
@@ -68,6 +71,19 @@ public:
         }
         if (layout_ == StagedLayout::OneRoom) {
             result.floor.addRegion(RegionKind::Room, std::move(walkable));
+        }
+        if (layout_ == StagedLayout::NumberedRooms) {
+            for (char digit = '1'; digit <= '9'; ++digit) {
+                std::vector<Position> tiles;
+                for (const Position position : walkable) {
+                    if (rows_[static_cast<std::size_t>(position.y)][static_cast<std::size_t>(position.x)] == digit) {
+                        tiles.push_back(position);
+                    }
+                }
+                if (!tiles.empty()) {
+                    result.floor.addRegion(RegionKind::Room, std::move(tiles));
+                }
+            }
         }
         return result;
     }
@@ -125,6 +141,7 @@ struct StagedMonster {
     std::string cr;           // "1/8", "1/4", "1/2", "1", "2", ...
     std::string rangedAttack; // a JSON object, see rangedJson()
     std::string spell;        // a JSON object, see rangedJson()
+    std::string damageType;   // the melee attack's 5e damage type, e.g. "poison"; omitted if empty
 
     std::string json() const
     {
@@ -144,13 +161,14 @@ struct StagedMonster {
         if (!spell.empty()) {
             optional += R"(, "spell": )" + spell;
         }
+        const std::string attackType = damageType.empty() ? "" : R"(, "damageType": ")" + damageType + '"';
         const std::string interval = std::to_string(wanderMs);
         return R"({ "id": ")" + id + R"(", "name": ")" + id + R"(", "glyph": ")" + std::string(1, glyph) + R"(",
             "stats": { "hitPoints": )" + std::to_string(hitPoints) + R"(, "armourClass": )"
             + std::to_string(armourClass) + R"(, "speed": )" + std::to_string(speed) + R"(,
                 "abilities": { "str": 10, "dex": )" + std::to_string(dexterity)
             + R"(, "con": 10, "int": 10, "wis": 10, "cha": 10 } },
-            "attack": { "name": "Claw", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage + R"(" },
+            "attack": { "name": "Claw", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage + R"(")" + attackType + R"( },
             "detectionRadius": )" + std::to_string(detectionRadius) + R"(,
             "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( })" + optional + " }";
     }
