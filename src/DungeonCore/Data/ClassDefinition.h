@@ -1,10 +1,12 @@
 #pragma once
 
 #include "Core/Abilities.h"
+#include "Data/SpellDefinition.h"
 #include "Core/Skills.h"
 #include "Entities/ClassFeature.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +37,8 @@ struct ClassDefinition {
     // Optional (classes.json "features"): what the class unlocks and at which level. Level-1
     // features come with the new character; later ones with the level-up (Entities/Levelling.h).
     std::vector<ClassFeature> features;
+    // Optional (classes.json "spellcasting"): casters only (Data/SpellDefinition.h).
+    std::optional<ClassSpellcasting> spellcasting;
     // Optional (classes.json "skills", "expertise"): the skills the class is proficient in, and
     // which of them get Expertise by default (a character may choose others at creation, as many
     // as listed here).

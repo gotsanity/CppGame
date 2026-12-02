@@ -142,12 +142,17 @@ struct StagedMonster {
     std::string rangedAttack; // a JSON object, see rangedJson()
     std::string spell;        // a JSON object, see rangedJson()
     std::string damageType;   // the melee attack's 5e damage type, e.g. "poison"; omitted if empty
+    std::string type;         // the creature type, e.g. "undead"; omitted if empty
+    int wisdom = 10;
 
     std::string json() const
     {
         std::string optional;
         if (!ai.empty()) {
             optional += R"(, "ai": ")" + ai + '"';
+        }
+        if (!type.empty()) {
+            optional += R"(, "type": ")" + type + '"';
         }
         if (cowardly) {
             optional += R"(, "cowardly": true)";
@@ -167,7 +172,7 @@ struct StagedMonster {
             "stats": { "hitPoints": )" + std::to_string(hitPoints) + R"(, "armourClass": )"
             + std::to_string(armourClass) + R"(, "speed": )" + std::to_string(speed) + R"(,
                 "abilities": { "str": 10, "dex": )" + std::to_string(dexterity)
-            + R"(, "con": 10, "int": 10, "wis": 10, "cha": 10 } },
+            + R"(, "con": 10, "int": 10, "wis": )" + std::to_string(wisdom) + R"(, "cha": 10 } },
             "attack": { "name": "Claw", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage + R"(")" + attackType + R"( },
             "detectionRadius": )" + std::to_string(detectionRadius) + R"(,
             "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( })" + optional + " }";

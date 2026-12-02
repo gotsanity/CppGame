@@ -2,6 +2,7 @@
 
 #include "Combat/PlayerGear.h"
 
+#include <cstddef>
 #include <variant>
 
 namespace dungeon {
@@ -15,6 +16,11 @@ struct WeaponAttackAction {
     Hand hand = Hand::Main;
 };
 
-using TargetAction = std::variant<WeaponAttackAction>;
+// Casting spell ContentSet::spells[spell] (Game/GameSpells.cpp).
+struct CastSpellAction {
+    std::size_t spell = 0;
+};
+
+using TargetAction = std::variant<WeaponAttackAction, CastSpellAction>;
 
 } // namespace dungeon

@@ -39,7 +39,9 @@
       "startingGear": {
         "equip": ["quarterstaff"],
         "items": [ { "item": "spellbook" }, { "item": "arcane-focus" }, { "item": "scholars-pack" } ]
-      }
+      },
+      "features": [ { "level": 1, "id": "spellcasting", "name": "Spellcasting" } ],
+      "spellcasting": { "ability": "int", "slots": "full", "spellList": "known" }
     },
     {
       "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],
@@ -49,7 +51,12 @@
           { "item": "light-crossbow" }, { "item": "crossbow-bolt", "quantity": 20 },
           { "item": "holy-symbol" }, { "item": "priests-pack" }
         ]
-      }
+      },
+      "features": [
+        { "level": 1, "id": "spellcasting", "name": "Spellcasting" },
+        { "level": 2, "id": "channel_divinity", "name": "Channel Divinity: Turn Undead" }
+      ],
+      "spellcasting": { "ability": "wis", "slots": "full", "spellList": "class" }
     }
   ]
 }

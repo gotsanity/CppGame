@@ -204,9 +204,14 @@ bool Game::takeMonsterTurn(Monster& monster)
             allies.push_back(other.position);
         }
     }
-    const MonsterTurnPlan plan = planMonsterTurn(MonsterTurnSituation{floor_, definition, monster.position, player_,
-        monster.hitPoints, monster.maxHitPoints, budget.movementLeft(), std::move(allies),
-        [this](Position square) { return isOccupied(square); }, settings().monsterAi});
+    MonsterTurnSituation situation{floor_, definition, monster.position, player_, monster.hitPoints,
+        monster.maxHitPoints, budget.movementLeft(), std::move(allies),
+        [this](Position square) { return isOccupied(square); }, settings().monsterAi};
+    situation.turned = monster.turnedRounds > 0;
+    const MonsterTurnPlan plan = planMonsterTurn(situation);
+    if (monster.turnedRounds > 0 && --monster.turnedRounds == 0) {
+        log_.add("The " + definition.name + " is no longer turned.");
+    }
 
     if (plan.fleeing) {
         log_.add("The " + definition.name + " flees!");
@@ -251,22 +256,28 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     if (!result.hit) {
         return;
     }
+    damagePlayer(result.damage, attack->damageType, definition.name, "the " + definition.name);
+}
+
+void Game::damagePlayer(int damage, std::optional<DamageType> type, const std::string& killer, const std::string& killedBy)
+{
     const std::vector<DamageType> resistances = playerResistances(character_, content_.properties);
-    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, resistances);
+    const ResistedDamage taken = applyResistances(damage, type, resistances);
     if (taken.resisted) {
         const std::vector<DamageType>& racial = character_.trait.resistances;
-        const bool fromTrait = std::find(racial.begin(), racial.end(), *attack->damageType) != racial.end();
+        const bool fromTrait = std::find(racial.begin(), racial.end(), *type) != racial.end();
         log_.add((fromTrait ? character_.trait.name + ": you" : std::string{"You"}) + " resist the "
-            + std::string{toString(*attack->damageType)} + " damage (" + std::to_string(result.damage)
-            + " halved to " + std::to_string(taken.damage) + ").");
+            + std::string{toString(*type)} + " damage (" + std::to_string(damage) + " halved to "
+            + std::to_string(taken.damage) + ").");
     }
     character_.hitPoints = std::max(0, character_.hitPoints - taken.damage);
     if (character_.hitPoints == 0) {
         mode_ = GameMode::Dead;
-        killer_ = definition.name;
+        killer_ = killer;
         encounter_.reset();
         heldMove_.reset();
-        log_.add("You die. Killed by the " + definition.name + " on depth " + std::to_string(depth_) + ".");
+        targeting_.reset();
+        log_.add("You die. Killed by " + killedBy + " on depth " + std::to_string(depth_) + ".");
     }
 }
 
@@ -388,8 +399,15 @@ void Game::strike(Monster& target, const PlayerWeaponAttack& attack, Hand hand)
     }
     target.hitPoints -= damage;
     if (target.hitPoints > 0) {
+        breakTurning(target, damage);
         return;
     }
+    killMonster(target);
+}
+
+void Game::killMonster(Monster& target)
+{
+    const MonsterDefinition& definition = definitionOf(target);
     log_.add("The " + definition.name + " dies.");
     gainExperience(content_.levelling.experienceFor(definition.challengeRating));
     dropLoot(target);

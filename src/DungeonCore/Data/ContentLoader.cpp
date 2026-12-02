@@ -4,6 +4,7 @@
 #include "Data/ItemContent.h"
 #include "Data/JsonFields.h"
 #include "Data/LevellingContent.h"
+#include "Data/SpellContent.h"
 #include "Items/Equipment.h"
 #include "World/FloorGeneratorSelection.h"
 
@@ -25,6 +26,7 @@ namespace {
 constexpr const char* configFile = "config.json";
 constexpr const char* monstersFile = "monsters.json";
 constexpr const char* classesFile = "classes.json";
+constexpr const char* spellsFile = "spells.json";
 constexpr const char* racesFile = "races.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
@@ -352,6 +354,10 @@ MonsterDefinition parseMonster(const JsonFields& fields, const Settings& setting
     if (fields.has("cowardly")) {
         monster.cowardly = fields.requiredBool("cowardly");
     }
+    // Optional: the 5e creature type ("undead" is what Turn Undead affects).
+    if (fields.has("type")) {
+        monster.creatureType = fields.requiredString("type");
+    }
 
     monster.detectionRadius = fields.requiredInt("detectionRadius");
     if (monster.detectionRadius < 0) {
@@ -469,7 +475,8 @@ StartingGear parseStartingGear(const JsonFields& fields, const std::vector<ItemD
     return gear;
 }
 
-ClassDefinition parseClass(const JsonFields& fields, const std::vector<ItemDefinition>& items)
+ClassDefinition parseClass(
+    const JsonFields& fields, const std::vector<ItemDefinition>& items, const SpellSlotTables& slotTables)
 {
     ClassDefinition definition;
     definition.id = fields.requiredString("id");
@@ -505,6 +512,10 @@ ClassDefinition parseClass(const JsonFields& fields, const std::vector<ItemDefin
             feature.name = entry.requiredString("name");
             definition.features.push_back(std::move(feature));
         }
+    }
+    // Optional: casters only (Data/SpellContent.h); the slot table comes from spells.json.
+    if (fields.has("spellcasting")) {
+        definition.spellcasting = parseClassSpellcasting(fields.requiredObject("spellcasting"), slotTables);
     }
     return definition;
 }
@@ -616,11 +627,20 @@ ContentSet loadContent(const ContentFiles& files)
         const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
         content.items = parseItems(JsonFields{itemsJson, itemsFile});
     }
+    // Optional: without spells.json nobody can cast. (Spells come before classes: a class's
+    // "spellcasting" names a slot table from it.)
+    SpellSlotTables slotTables;
+    if (const auto spells = files.find(spellsFile); spells != files.end()) {
+        const nlohmann::json spellsJson = parseDataFile(spellsFile, spells->second);
+        SpellContent spellContent = parseSpells(JsonFields{spellsJson, spellsFile});
+        content.spells = std::move(spellContent.spells);
+        slotTables = std::move(spellContent.slotTables);
+    }
     // Optional: without classes.json / races.json a game can't run character creation.
     if (const auto classes = files.find(classesFile); classes != files.end()) {
         const nlohmann::json classesJson = parseDataFile(classesFile, classes->second);
         content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes",
-            [&](const JsonFields& fields) { return parseClass(fields, content.items); });
+            [&](const JsonFields& fields) { return parseClass(fields, content.items, slotTables); });
     }
     if (const auto races = files.find(racesFile); races != files.end()) {
         const nlohmann::json racesJson = parseDataFile(racesFile, races->second);

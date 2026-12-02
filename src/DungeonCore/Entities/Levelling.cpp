@@ -109,6 +109,7 @@ LevelUpGains gainLevel(PlayerCharacter& character, const LevellingTable& table, 
             }
         }
     }
+    gains.spellSlots = updateClassResources(character, settings.pastTable.extraSpellSlotEveryLevels);
     grantFighterResources(character); // new features' uses, and uses that grow with level
     return gains;
 }
@@ -132,6 +133,9 @@ std::string describeLevelUp(const LevelUpGains& gains)
     }
     for (const ClassFeature& feature : gains.features) {
         text += ", " + feature.name;
+    }
+    if (!gains.spellSlots.empty()) {
+        text += ", " + describeSlotGains(gains.spellSlots);
     }
     return text + ".";
 }

@@ -4,6 +4,7 @@
 #include "Data/LevellingTable.h"
 #include "Data/MonsterDefinition.h"
 #include "Data/RaceDefinition.h"
+#include "Data/SpellDefinition.h"
 #include "Game/Settings.h"
 #include "Items/ItemDefinition.h"
 #include "Items/LootTable.h"
@@ -31,6 +32,7 @@ struct ContentSet {
     std::vector<PropertyDefinition> properties; // from properties.json (optional file; magic item properties)
     LootTables loot; // from loot.json (optional file; without it monsters drop nothing)
     LevellingTable levelling; // from levelling.json (optional file; without it nobody levels up)
+    std::vector<SpellDefinition> spells; // from spells.json (optional file; without it nobody casts)
     MerchantWares merchant; // from merchant.json (optional file; without it the merchant sells nothing)
 };
 

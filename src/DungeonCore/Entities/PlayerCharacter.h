@@ -2,6 +2,7 @@
 
 #include "Core/Abilities.h"
 #include "Core/Dice.h"
+#include "Data/SpellDefinition.h"
 #include "Core/Skills.h"
 #include "Entities/ClassFeature.h"
 #include "Entities/LimitedResource.h"
@@ -9,6 +10,7 @@
 #include "Items/Equipment.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -69,6 +71,11 @@ struct PlayerCharacter {
     // Limited-use resources (Second Wind, spell slots, ...): features grant and spend them; rests
     // recharge them (Entities/Rest.h).
     ResourcePool resources;
+    // Spellcasting (Magic/Spellcasting.h): the class's, copied at creation; empty for non-casters.
+    std::optional<ClassSpellcasting> spellcasting;
+    // SpellList::Known casters (the Wizard): the spell ids it knows (its spellbook). The Cleric
+    // ignores this: it knows its whole class list. Magic/Spellcasting.h castableSpells reads it.
+    std::vector<std::string> knownSpells;
 
     int hitDiceAvailable() const { return std::max(0, level - hitDiceSpent); }
     bool hasFeature(std::string_view id) const

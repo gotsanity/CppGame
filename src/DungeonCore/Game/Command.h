@@ -181,6 +181,22 @@ struct SecondWindCommand {};
 // at most once a turn). Combat, on your turn only.
 struct ActionSurgeCommand {};
 
+// Cast spell `spellId` (Snapshot::spellcasting->spells[i].id). Exploring or on your turn in
+// combat (costing the action, or the bonus action for a bonus-action spell); a levelled spell
+// spends the lowest slot of its level or higher, a cantrip nothing. A spell at a creature opens
+// targeting (an area spell always does, to show what it will catch); exploring, it starts combat
+// (Combat/Targeting.h). Healing spells go on yourself at once. Refused, with a log line, for a
+// spell you can't cast, with no slot left, or with the action already used.
+struct CastSpellCommand {
+    std::string spellId;
+};
+
+// Channel Divinity: Turn Undead (Cleric). Every undead monster within 30 ft (6 squares) in line
+// of sight makes a WIS save against your spell save DC; on a failure it is turned: it flees and
+// won't attack for 10 rounds or until it takes damage. Costs one Channel Divinity use and your
+// action; exploring, it starts combat. Refused, spending nothing, without undead in range.
+struct TurnUndeadCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -211,6 +227,8 @@ using Command = std::variant<
     CancelTargetingCommand,
     ChooseFightingStyleCommand,
     SecondWindCommand,
-    ActionSurgeCommand>;
+    ActionSurgeCommand,
+    CastSpellCommand,
+    TurnUndeadCommand>;
 
 } // namespace dungeon

@@ -259,6 +259,36 @@ void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dunge
     prompt = {};
 }
 
+// The casting menu's keys (from the menu input): C toggles it, 1-9 cast that line's spell, T is
+// Turn Undead. Returns true if it used the key (so the ability prompt doesn't see it too).
+bool handleSpellMenuKey(int key, dungeon::view::SpellMenu& menu, dungeon::view::AbilityPrompt& prompt, dungeon::Game& game)
+{
+    const dungeon::Snapshot snapshot = game.snapshot();
+    if (key == 'C') {
+        menu.open = snapshot.spellcasting.has_value() && !menu.open;
+        prompt = {};
+        return true;
+    }
+    if (key == 'T') {
+        menu.open = false;
+        game.submit(dungeon::TurnUndeadCommand{});
+        return true;
+    }
+    if (key == 'U' || key == 'Y' || key == 'I') {
+        menu.open = false; // another screen takes over
+        return false;
+    }
+    if (!menu.open || !snapshot.spellcasting || key < '1' || key > '9') {
+        return false;
+    }
+    const auto pick = static_cast<std::size_t>(key - '1');
+    if (pick < snapshot.spellcasting->spells.size()) {
+        menu.open = false;
+        game.submit(dungeon::CastSpellCommand{snapshot.spellcasting->spells[pick].id});
+    }
+    return true;
+}
+
 // The number of lines on the shop screen's current list.
 int shopLines(const dungeon::Snapshot& snapshot, const dungeon::view::ShopScreen& screen)
 {
@@ -313,6 +343,7 @@ void run()
     dungeon::view::InventoryScreen inventory;
     dungeon::view::AbilityPrompt abilityPrompt;
     dungeon::view::ShopScreen shop;
+    dungeon::view::SpellMenu spellMenu;
 
     auto nextTick = clock::now();
     while (!quit) {
@@ -346,6 +377,7 @@ void run()
                 input.emplace(std::chrono::milliseconds{settings.chordWindowMs});
                 inventory = {};
                 abilityPrompt = {};
+                spellMenu = {};
             }
         }
         else {
@@ -361,7 +393,9 @@ void run()
             input->setInventoryOpen(inventory.open);
             input->setTargeting(game->snapshot().targeting.has_value());
             for (const int key : menuKeys) {
-                handleAbilityPromptKey(key, abilityPrompt, *game);
+                if (!handleSpellMenuKey(key, spellMenu, abilityPrompt, *game)) {
+                    handleAbilityPromptKey(key, abilityPrompt, *game);
+                }
             }
             recordIfFinished(recorder, game->snapshot(), title); // before Esc can end a fatal frame
             if (input->quitRequested()) {
@@ -401,7 +435,7 @@ void run()
                     if (input) {
                         input->setShopOpen(trading);
                     }
-                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, shop, abilityPrompt);
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, shop, abilityPrompt, spellMenu);
                 }
             }
             renderer.present(frame);
