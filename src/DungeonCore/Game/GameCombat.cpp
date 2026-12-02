@@ -352,6 +352,10 @@ void Game::combatStep(Direction direction)
         log_.add("You bump into a wall.");
         return;
     }
+    if (isMerchantAt(target)) {
+        log_.add("The merchant won't trade in the middle of a fight.");
+        return;
+    }
     if (!encounter_->budget().spendMovement()) {
         log_.add("You have no movement left this turn.");
         return;
