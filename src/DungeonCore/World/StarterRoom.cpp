@@ -4,8 +4,8 @@ namespace dungeon {
 
 Floor makeStarterRoom()
 {
-    constexpr int width = 30;
-    constexpr int height = 12;
+    constexpr int width = 160;
+    constexpr int height = 60;
 
     Floor floor{width, height, Tile::Wall};
     for (int y = 1; y < height - 1; ++y) {
