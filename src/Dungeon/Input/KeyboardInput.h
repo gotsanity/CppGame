@@ -78,6 +78,7 @@ private:
     Key attack_{'F'};
     Key endTurn_{0x20}; // VK_SPACE
     Key pickUp_{'G'};
+    Key shortRest_{'R'}; // short rest: spends hit dice until HP is full
     Key inventory_{'I'};
     Key escape_{0x1B}; // VK_ESCAPE
     Key use_{'E'};

@@ -3,6 +3,7 @@
 #include "Core/Abilities.h"
 #include "Core/Dice.h"
 #include "Entities/ClassFeature.h"
+#include "Entities/LimitedResource.h"
 #include "Entities/RacialTrait.h"
 
 #include <algorithm>
@@ -55,6 +56,9 @@ struct PlayerCharacter {
     std::vector<int> pendingAbilityImprovements;
     // Class features gained so far, in the order gained.
     std::vector<ClassFeature> features;
+    // Limited-use resources (Second Wind, spell slots, ...): features grant and spend them; rests
+    // recharge them (Entities/Rest.h).
+    ResourcePool resources;
 
     int hitDiceAvailable() const { return std::max(0, level - hitDiceSpent); }
     bool hasFeature(std::string_view id) const
