@@ -227,7 +227,13 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
     textIn(frame, area, row++,
         "XP    " + std::to_string(stats.xp) + (stats.xpToNextLevel > 0 ? " (next +" + std::to_string(stats.xpToNextLevel) + ")" : ""),
         value);
-    textIn(frame, area, row++, "HD    " + std::to_string(stats.hitDice) + " / " + std::to_string(stats.hitDiceMax), value);
+    textIn(frame, area, row++,
+        "HD    " + std::to_string(stats.hitDice) + " / " + std::to_string(stats.hitDiceMax)
+            + (stats.shortRestAvailable ? "  (R: rest)" : ""),
+        value);
+    for (const LimitedResource& resource : stats.resources) {
+        textIn(frame, area, row++, resource.name + " " + std::to_string(resource.uses) + "/" + std::to_string(resource.maximum), value);
+    }
     textIn(frame, area, row++, "Depth " + std::to_string(stats.depth), value);
     textIn(frame, area, row++, "Gold  " + std::to_string(stats.gold), value);
     drawAbilityPrompt(frame, stats, prompt, row);

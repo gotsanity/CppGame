@@ -71,6 +71,9 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     if (pressed(descend_)) {
         commands.emplace_back(DescendCommand{});
     }
+    if (pressed(shortRest_)) {
+        commands.emplace_back(ShortRestCommand{}); // the facade decides whether resting is allowed
+    }
     if (pressed(attack_)) {
         commands.emplace_back(AttackCommand{});
     }
