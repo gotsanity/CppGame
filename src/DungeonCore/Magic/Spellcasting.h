@@ -33,8 +33,9 @@ struct SpellSlotGain {
 };
 
 // Brings the character's class resources up to its level: spell slots (granted through the
-// resource pool, so new slots arrive full) and Channel Divinity uses (with the
-// "channel_divinity" feature: 1, 2 from level 6, 3 from level 18). Returns the slots gained.
+// resource pool, so new slots arrive full), Channel Divinity uses (with the "channel_divinity"
+// feature: 1, 2 from level 6, 3 from level 18) and Arcane Recovery (with the "arcane_recovery"
+// feature: once per long rest). Returns the slots gained.
 // Call it at creation and after every level-up.
 std::vector<SpellSlotGain> updateClassResources(PlayerCharacter& character, int extraSlotEveryLevels);
 
@@ -61,6 +62,29 @@ int spellAttackBonus(const PlayerCharacter& character);
 // WholeClassList) or from PlayerCharacter::knownSpells (Wizard: SpellList::Known, the spellbook).
 // Empty for a non-caster.
 std::vector<std::size_t> castableSpells(const PlayerCharacter& character, std::span<const SpellDefinition> spells);
+
+// --- The Wizard's spellbook and Arcane Recovery ---------------------------------------------------
+
+// The resource id of Arcane Recovery: once per long rest (granted with the "arcane_recovery" feature).
+inline constexpr const char* arcaneRecoveryId = "arcane_recovery";
+
+// True for a caster that learns spells into a spellbook (SpellList::Known: the Wizard).
+bool keepsSpellbook(const PlayerCharacter& character);
+
+// Why a spellbook keeper can't copy `spell` from a scroll now, or nullopt if it can: the spell
+// must be on its class list, not already in the spellbook, and of a level it has slots for (5e:
+// you can't copy what you can't cast; cantrips are always fine).
+std::optional<std::string> copyRefusal(const PlayerCharacter& character, const SpellDefinition& spell);
+
+// Arcane Recovery (5e), used during a short rest: if the character has a use left and expended
+// slots below 6th level, it spends the use and recovers slots whose levels add up to at most
+// ceil(class level / 2). The slots are chosen automatically, highest level first (each level
+// as many times as fit), so the most valuable slots come back. Returns what was recovered;
+// empty (and the use is kept) when nothing could be.
+std::vector<SpellSlotGain> useArcaneRecovery(PlayerCharacter& character);
+
+// "1 2nd-level slot and 2 1st-level slots".
+std::string describeRecoveredSlots(const std::vector<SpellSlotGain>& recovered);
 
 // The spell's dice for `caster`: a scaling cantrip has 2x its dice at level 5, 3x at 11, 4x at
 // 17; the spellcasting modifier is added when the spell says so.

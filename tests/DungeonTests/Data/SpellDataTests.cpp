@@ -118,5 +118,109 @@ TEST(SpellData, TheShippedDataHasTheIconicSpellsAndThe5eFullCasterTable)
     }
 }
 
+// --- Scrolls and the Wizard's starting spellbook -------------------------------------------------
+
+std::string scrollItems(const std::string& extra)
+{
+    return R"({ "items": [ { "id": "scroll", "name": "Scroll of Sacred Flame", "glyph": "?", "kind": "scroll", )"
+        + extra + " } ] }";
+}
+
+TEST(ScrollData, AScrollNamesTheSpellWrittenOnIt)
+{
+    const ContentSet content = loadContent({{"config.json", config}, {"spells.json", spellsFile(sacredFlame)},
+        {"items.json", scrollItems(R"("spell": "sacred_flame")")}});
+    ASSERT_EQ(content.items.size(), 1u);
+    ASSERT_TRUE(content.items[0].spell.has_value());
+    EXPECT_EQ(content.spells[*content.items[0].spell].id, "sacred_flame");
+    EXPECT_TRUE(content.items[0].stackable);
+}
+
+TEST(ScrollData, RejectsAScrollOfAnUnknownSpell)
+{
+    const ContentError error = loadExpectingError({{"config.json", config}, {"spells.json", spellsFile(sacredFlame)},
+        {"items.json", scrollItems(R"("spell": "wish")")}});
+    EXPECT_EQ(error.field(), "items[0].spell");
+}
+
+TEST(ScrollData, OnlyAScrollHoldsASpell)
+{
+    const ContentError error = loadExpectingError({{"config.json", config}, {"spells.json", spellsFile(sacredFlame)},
+        {"items.json", R"({ "items": [ { "id": "ring", "name": "Ring", "glyph": "=", "kind": "ring",
+            "spell": "sacred_flame" } ] })"}});
+    EXPECT_EQ(error.field(), "items[0].spell");
+}
+
+TEST(ScrollData, RejectsStartingSpellsThatAreNotInSpellsJson)
+{
+    const ContentError error = loadExpectingError({
+        {"config.json", config},
+        {"spells.json", spellsFile(sacredFlame)},
+        {"classes.json", R"({ "classes": [ { "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": [],
+            "startingGear": {}, "spellcasting": { "ability": "int", "slots": "full", "spellList": "known",
+            "startingSpells": ["sacred_flame", "wish"] } } ] })"},
+    });
+    EXPECT_EQ(error.field(), "classes[0].spellcasting.startingSpells[1]");
+}
+
+TEST(ScrollData, OnlyASpellbookCasterHasStartingSpells)
+{
+    const ContentError error = loadExpectingError({
+        {"config.json", config},
+        {"spells.json", spellsFile(sacredFlame)},
+        {"classes.json", R"({ "classes": [ { "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": [],
+            "startingGear": {}, "spellcasting": { "ability": "wis", "slots": "full", "spellList": "class",
+            "startingSpells": ["sacred_flame"] } } ] })"},
+    });
+    EXPECT_EQ(error.field(), "classes[0].spellcasting.startingSpells");
+}
+
+TEST(ScrollData, TheShippedWizardStartsWithThreeCantripsAndItsFirstLevelSpellsAndHasArcaneRecovery)
+{
+    const ContentSet content = loadContentDirectory(shippedGameDataDirectory());
+    const auto wizard = std::find_if(
+        content.classes.begin(), content.classes.end(), [](const ClassDefinition& c) { return c.id == "wizard"; });
+    ASSERT_NE(wizard, content.classes.end());
+    ASSERT_TRUE(wizard->spellcasting.has_value());
+    int cantrips = 0;
+    int firstLevel = 0;
+    for (const std::string& id : wizard->spellcasting->startingSpells) {
+        const SpellDefinition* spell = spellNamed(content, id);
+        ASSERT_NE(spell, nullptr) << id;
+        EXPECT_THAT(spell->classes, ::testing::Contains("wizard")) << id;
+        EXPECT_LE(spell->level, 1) << id;
+        ++(spell->level == 0 ? cantrips : firstLevel);
+    }
+    EXPECT_EQ(cantrips, 3);
+    EXPECT_GE(firstLevel, 3);
+    EXPECT_TRUE(std::any_of(wizard->features.begin(), wizard->features.end(),
+        [](const ClassFeature& feature) { return feature.id == "arcane_recovery" && feature.level == 1; }));
+}
+
+TEST(ScrollData, EveryShippedLevelledWizardSpellHasAScrollInTheLootAndTheMerchantsStock)
+{
+    const ContentSet content = loadContentDirectory(shippedGameDataDirectory());
+    for (std::size_t spell = 0; spell < content.spells.size(); ++spell) {
+        const SpellDefinition& definition = content.spells[spell];
+        const bool wizardSpell = std::find(definition.classes.begin(), definition.classes.end(), "wizard")
+            != definition.classes.end();
+        if (!wizardSpell || definition.level == 0) {
+            continue;
+        }
+        const auto scroll = std::find_if(content.items.begin(), content.items.end(),
+            [&](const ItemDefinition& item) { return item.spell == spell; });
+        ASSERT_NE(scroll, content.items.end()) << definition.id;
+        EXPECT_EQ(scroll->kind, ItemKind::Scroll);
+        const auto index = static_cast<std::size_t>(scroll - content.items.begin());
+        const auto& loot = content.loot.fallback.items;
+        const auto inLoot = std::find_if(loot.begin(), loot.end(), [&](const LootEntry& e) { return e.item == index; });
+        ASSERT_NE(inLoot, loot.end()) << definition.id;
+        EXPECT_GT(inLoot->minDepth, (definition.level - 1) * 2) << definition.id; // deeper spells drop deeper
+        const auto& wares = content.merchant.wares;
+        EXPECT_TRUE(std::any_of(wares.begin(), wares.end(), [&](const auto& ware) { return ware.item == index; }))
+            << definition.id;
+    }
+}
+
 } // namespace
 } // namespace dungeon::test

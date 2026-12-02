@@ -1,6 +1,7 @@
 #include "Magic/Spellcasting.h"
 
 #include <algorithm>
+#include <cctype>
 
 namespace dungeon {
 
@@ -65,7 +66,74 @@ std::vector<SpellSlotGain> updateClassResources(PlayerCharacter& character, int 
         const int uses = character.level >= 18 ? 3 : character.level >= 6 ? 2 : 1;
         character.resources.grant(channelDivinityId, "Channel Divinity", uses, Recharge::ShortRest);
     }
+    if (character.hasFeature(arcaneRecoveryId) && !character.resources.has(arcaneRecoveryId)) {
+        character.resources.grant(arcaneRecoveryId, "Arcane Recovery", 1, Recharge::LongRest);
+    }
     return gains;
+}
+
+bool keepsSpellbook(const PlayerCharacter& character)
+{
+    return character.spellcasting && character.spellcasting->spellList == SpellList::Known;
+}
+
+std::optional<std::string> copyRefusal(const PlayerCharacter& character, const SpellDefinition& spell)
+{
+    if (std::find(spell.classes.begin(), spell.classes.end(), character.classId) == spell.classes.end()) {
+        std::string className = character.className;
+        std::transform(className.begin(), className.end(), className.begin(),
+            [](char c) { return static_cast<char>(std::tolower(static_cast<unsigned char>(c))); });
+        return spell.name + " is not a " + className + " spell: you can't copy it.";
+    }
+    if (std::find(character.knownSpells.begin(), character.knownSpells.end(), spell.id) != character.knownSpells.end()) {
+        return spell.name + " is already in your spellbook.";
+    }
+    if (spell.level > highestSlotLevel(character)) {
+        const std::string level = ordinal(spell.level);
+        return spell.name + " is a " + level + "-level spell: you can't copy it until you have " + level
+            + "-level slots.";
+    }
+    return std::nullopt;
+}
+
+std::vector<SpellSlotGain> useArcaneRecovery(PlayerCharacter& character)
+{
+    constexpr int highestRecoverableLevel = 5; // 5e: none of 6th level or higher
+    std::vector<SpellSlotGain> recovered;
+    if (character.resources.usesLeft(arcaneRecoveryId) < 1) {
+        return recovered;
+    }
+    int budget = (character.level + 1) / 2;
+    for (int level = std::min(highestRecoverableLevel, budget); level >= 1; --level) {
+        const LimitedResource* slots = character.resources.find(spellSlotId(level));
+        if (slots == nullptr) {
+            continue;
+        }
+        const int expended = slots->maximum - slots->uses;
+        const int count = std::min(expended, budget / level);
+        if (count > 0) {
+            character.resources.restore(spellSlotId(level), count);
+            budget -= count * level;
+            recovered.push_back(SpellSlotGain{level, count});
+        }
+    }
+    if (!recovered.empty()) {
+        character.resources.spend(arcaneRecoveryId);
+    }
+    return recovered;
+}
+
+std::string describeRecoveredSlots(const std::vector<SpellSlotGain>& recovered)
+{
+    std::string text;
+    for (std::size_t i = 0; i < recovered.size(); ++i) {
+        const SpellSlotGain& gain = recovered[i];
+        if (i > 0) {
+            text += i + 1 == recovered.size() ? " and " : ", ";
+        }
+        text += std::to_string(gain.count) + " " + ordinal(gain.slotLevel) + "-level slot" + (gain.count == 1 ? "" : "s");
+    }
+    return text;
 }
 
 std::string describeSlotGains(const std::vector<SpellSlotGain>& gains)

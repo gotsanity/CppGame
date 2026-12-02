@@ -166,7 +166,7 @@ void Game::dropLoot(const Monster& monster)
 void Game::dropLootFor(std::string_view monsterId, Position position)
 {
     // The table's draws (Items/LootTable.h), then each item's magic (Items/MagicItems.h).
-    LootDrop drop = rollLoot(content_.loot.forMonster(monsterId), *random_);
+    LootDrop drop = rollLoot(content_.loot.forMonster(monsterId), depth_, *random_);
     rollMagicOnto(drop.items, *random_);
     if (drop.gold > 0) {
         placeGold(position, drop.gold);
@@ -194,6 +194,10 @@ void Game::handle(const UseItemCommand& command)
         return;
     }
     const ItemDefinition& definition = content_.items[inventory_.at(command.slot).definition];
+    if (definition.spell) {
+        readScroll(command.slot);
+        return;
+    }
     if (!definition.effect || !definition.effect->heal) {
         log_.add("You can't use the " + definition.name + ".");
         return;
@@ -263,7 +267,7 @@ std::vector<InventorySlotView> Game::inventoryView() const
     for (const Item& item : inventory_.slots()) {
         const ItemDefinition& definition = content_.items[item.definition];
         InventorySlotView view{itemNameOf(item), definition.glyph, definition.kind, item.quantity,
-            definition.effect.has_value(), defaultSlotFor(definition, character_.equipment).has_value()};
+            definition.effect.has_value() || definition.spell.has_value(), defaultSlotFor(definition, character_.equipment).has_value()};
         view.description = itemDescriptionOf(item);
         views.push_back(std::move(view));
     }

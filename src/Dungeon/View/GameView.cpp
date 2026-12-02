@@ -138,20 +138,25 @@ void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const
         "W/S: select  E: use/equip  R: equip off hand  X: drop  1-7: unequip  I/Esc: close", console::colour::darkGrey);
 }
 
-// The casting menu, in place of the map view: the spells castable now, numbered for 1-9.
-void drawSpellMenu(console::ScreenBuffer& frame, const Snapshot& snapshot)
+// The casting menu, in place of the map view: the spells castable now (a Wizard's spellbook),
+// one page of 9 at a time, numbered for 1-9.
+void drawSpellMenu(console::ScreenBuffer& frame, const Snapshot& snapshot, const SpellMenu& menu)
 {
     const ScreenRect& area = layout::map;
     const SpellcastingView& magic = *snapshot.spellcasting;
+    const int count = static_cast<int>(magic.spells.size());
+    const int pages = std::max(1, (count + spellMenuPageSize - 1) / spellMenuPageSize);
+    const int page = menu.page % pages;
     textIn(frame, area, 1,
-        "Spells (" + magic.ability + ": save DC " + std::to_string(magic.saveDc) + ", spell attack +"
-            + std::to_string(magic.attackBonus) + ")",
+        std::string{magic.spellbook ? "Spellbook" : "Spells"} + " (" + magic.ability + ": save DC "
+            + std::to_string(magic.saveDc) + ", spell attack +" + std::to_string(magic.attackBonus) + ")"
+            + (pages > 1 ? "  page " + std::to_string(page + 1) + "/" + std::to_string(pages) : std::string{}),
         console::colour::white);
     if (magic.spells.empty()) {
         textIn(frame, area, 3, "You know no spells you can cast.", console::colour::darkGrey);
     }
-    for (std::size_t i = 0; i < magic.spells.size() && i < 9; ++i) {
-        const SpellView& spell = magic.spells[i];
+    for (int i = 0; i < spellMenuPageSize && page * spellMenuPageSize + i < count; ++i) {
+        const SpellView& spell = magic.spells[static_cast<std::size_t>(page * spellMenuPageSize + i)];
         std::string line = std::to_string(i + 1) + ") " + spell.name + "  ["
             + (spell.level == 0 ? std::string{"cantrip"} : "level " + std::to_string(spell.level)) + "]";
         if (spell.bonusAction) {
@@ -163,11 +168,16 @@ void drawSpellMenu(console::ScreenBuffer& frame, const Snapshot& snapshot)
         if (!spell.description.empty()) {
             line += "  " + spell.description;
         }
-        textIn(frame, area, 3 + static_cast<int>(i), line,
-            spell.slotAvailable ? console::colour::white : console::colour::darkGrey);
+        textIn(frame, area, 3 + i, line, spell.slotAvailable ? console::colour::white : console::colour::darkGrey);
+    }
+    if (magic.spellbook) {
+        textIn(frame, area, 4 + spellMenuPageSize, "Use a spell scroll (I, then E) to copy it into your spellbook.",
+            console::colour::darkGrey);
     }
     textIn(frame, area, area.height - 1,
-        std::string{"1-9: cast  C: close"} + (magic.turnUndead ? "  T: Turn Undead" : ""), console::colour::darkGrey);
+        std::string{"1-9: cast  C: close"} + (pages > 1 ? "  0: next page" : "")
+            + (magic.turnUndead ? "  T: Turn Undead" : ""),
+        console::colour::darkGrey);
 }
 
 // The merchant's shop, in place of the map view: the buy list (the merchant's stock) or the sell
@@ -432,7 +442,7 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
         drawInventory(frame, snapshot, inventory);
     }
     else if (spellMenu.open && snapshot.spellcasting && !snapshot.targeting) {
-        drawSpellMenu(frame, snapshot);
+        drawSpellMenu(frame, snapshot, spellMenu);
     }
     else {
         drawMap(frame, snapshot);

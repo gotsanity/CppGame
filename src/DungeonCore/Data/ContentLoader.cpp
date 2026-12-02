@@ -476,7 +476,8 @@ StartingGear parseStartingGear(const JsonFields& fields, const std::vector<ItemD
 }
 
 ClassDefinition parseClass(
-    const JsonFields& fields, const std::vector<ItemDefinition>& items, const SpellSlotTables& slotTables)
+    const JsonFields& fields, const std::vector<ItemDefinition>& items, const SpellSlotTables& slotTables,
+    const std::vector<SpellDefinition>& spells)
 {
     ClassDefinition definition;
     definition.id = fields.requiredString("id");
@@ -515,7 +516,7 @@ ClassDefinition parseClass(
     }
     // Optional: casters only (Data/SpellContent.h); the slot table comes from spells.json.
     if (fields.has("spellcasting")) {
-        definition.spellcasting = parseClassSpellcasting(fields.requiredObject("spellcasting"), slotTables);
+        definition.spellcasting = parseClassSpellcasting(fields.requiredObject("spellcasting"), slotTables, spells);
     }
     return definition;
 }
@@ -621,14 +622,8 @@ ContentSet loadContent(const ContentFiles& files)
         const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
         content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
     }
-    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
-    // (Items come first: class starting gear names them.)
-    if (const auto items = files.find(itemsFile); items != files.end()) {
-        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
-        content.items = parseItems(JsonFields{itemsJson, itemsFile});
-    }
-    // Optional: without spells.json nobody can cast. (Spells come before classes: a class's
-    // "spellcasting" names a slot table from it.)
+    // Optional: without spells.json nobody can cast. (Spells come before items and classes:
+    // a scroll names a spell, and a class's "spellcasting" names a slot table and starting spells.)
     SpellSlotTables slotTables;
     if (const auto spells = files.find(spellsFile); spells != files.end()) {
         const nlohmann::json spellsJson = parseDataFile(spellsFile, spells->second);
@@ -636,11 +631,17 @@ ContentSet loadContent(const ContentFiles& files)
         content.spells = std::move(spellContent.spells);
         slotTables = std::move(spellContent.slotTables);
     }
+    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
+    // (Items come before classes: class starting gear names them.)
+    if (const auto items = files.find(itemsFile); items != files.end()) {
+        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
+        content.items = parseItems(JsonFields{itemsJson, itemsFile}, content.spells);
+    }
     // Optional: without classes.json / races.json a game can't run character creation.
     if (const auto classes = files.find(classesFile); classes != files.end()) {
         const nlohmann::json classesJson = parseDataFile(classesFile, classes->second);
         content.classes = parseDefinitions<ClassDefinition>(JsonFields{classesJson, classesFile}, "classes",
-            [&](const JsonFields& fields) { return parseClass(fields, content.items, slotTables); });
+            [&](const JsonFields& fields) { return parseClass(fields, content.items, slotTables, content.spells); });
     }
     if (const auto races = files.find(racesFile); races != files.end()) {
         const nlohmann::json racesJson = parseDataFile(racesFile, races->second);

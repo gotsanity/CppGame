@@ -58,7 +58,8 @@ struct ConfirmCharacterCommand {};
 struct PickUpCommand {};
 
 // Use the item in inventory slot `slot` (an index into Snapshot::inventory), e.g. drink a potion.
-// In combat, on your turn only, and it costs your action.
+// In combat, on your turn only, and it costs your action. A spell scroll: a Wizard copies the
+// spell into its spellbook (exploring only; Game/GameWizard.cpp); anyone else can't read it.
 struct UseItemCommand {
     int slot = 0;
 };

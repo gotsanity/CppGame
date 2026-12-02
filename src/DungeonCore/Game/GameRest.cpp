@@ -42,6 +42,7 @@ void Game::handle(const ShortRestCommand& command)
         ++spent;
     }
     finishShortRest(character_);
+    arcaneRecovery(); // the Wizard (Game/GameWizard.cpp)
     log_.add("You finish resting at " + std::to_string(character_.hitPoints) + "/"
         + std::to_string(character_.maxHitPoints) + " HP, with " + std::to_string(character_.hitDiceAvailable())
         + (character_.hitDiceAvailable() == 1 ? " hit die" : " hit dice") + " left.");

@@ -4,6 +4,7 @@
 
 #include "Data/JsonFields.h"
 #include "Data/MonsterDefinition.h"
+#include "Data/SpellDefinition.h"
 #include "Items/ItemDefinition.h"
 #include "Items/LootTable.h"
 #include "Items/MagicProperty.h"
@@ -22,9 +23,10 @@ namespace dungeon {
 //                                         "ranged"?: { "range": 80, "ammo": "<item id>" } },
 //                            "armour"?: { "category": "light|medium|heavy", "baseArmourClass": 11 }
 //                                    or { "category": "shield", "armourClassBonus"?: 2 } }, ... ] }
+//                            "spell"?: "<spell id>" }, ... ]       (scrolls only; the id must be in `spells`)
 // "weapon" items without a weapon section are improvised (1d4); "armour" items need the
 // armour section; "shield" items default to +2.
-std::vector<ItemDefinition> parseItems(const JsonFields& fields);
+std::vector<ItemDefinition> parseItems(const JsonFields& fields, const std::vector<SpellDefinition>& spells);
 
 // The index in `items` of the item whose id is the string field `key` (fails naming the field
 // when there is none).
@@ -32,7 +34,7 @@ std::size_t itemIndex(const JsonFields& fields, std::string_view key, const std:
 
 // loot.json: { "default"?: <table>, "monsters"?: { "<monster id>": <table>, ... } } where
 //   <table> = { "gold"?: "2d6", "itemChancePercent"?: 0-100,
-//               "items"?: [ { "item": "<item id>", "weight"?: 1, "quantity"?: 1 }, ... ] }
+//               "items"?: [ { "item": "<item id>", "weight"?: 1, "quantity"?: 1, "minDepth"?: 1 }, ... ] }
 // Item ids must be in `items`, monster ids in `monsters`.
 // Optional "magic": { "valuePerEnhancement"?: 0, "bands": [ { "minDepth": 1, "chancePercent": 0-100,
 //   "enhancementWeights"?: [w+0, w+1, w+2, w+3], "propertyCountWeights"?: [w0, w1, ...] }, ... ] }

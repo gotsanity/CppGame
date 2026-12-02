@@ -172,7 +172,8 @@ SpellContent parseSpells(const JsonFields& fields)
     return content;
 }
 
-ClassSpellcasting parseClassSpellcasting(const JsonFields& fields, const SpellSlotTables& tables)
+ClassSpellcasting parseClassSpellcasting(
+    const JsonFields& fields, const SpellSlotTables& tables, const std::vector<SpellDefinition>& spells)
 {
     ClassSpellcasting spellcasting;
     spellcasting.ability = abilityNamed(fields, "ability");
@@ -185,6 +186,20 @@ ClassSpellcasting parseClassSpellcasting(const JsonFields& fields, const SpellSl
     if (fields.has("spellList")) {
         spellcasting.spellList =
             choiceOf(fields, "spellList", {"class", "known"}) == 0 ? SpellList::WholeClassList : SpellList::Known;
+    }
+    if (fields.has("startingSpells")) {
+        if (spellcasting.spellList != SpellList::Known) {
+            fields.fail("startingSpells", "only a \"known\" spell list (a spellbook) has starting spells");
+        }
+        spellcasting.startingSpells = fields.requiredStringArray("startingSpells");
+        for (std::size_t i = 0; i < spellcasting.startingSpells.size(); ++i) {
+            const std::string& id = spellcasting.startingSpells[i];
+            const bool exists = std::any_of(
+                spells.begin(), spells.end(), [&](const SpellDefinition& spell) { return spell.id == id; });
+            if (!exists) {
+                fields.fail("startingSpells[" + std::to_string(i) + "]", "no spell \"" + id + "\" in spells.json");
+            }
+        }
     }
     return spellcasting;
 }

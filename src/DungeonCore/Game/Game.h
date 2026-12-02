@@ -203,6 +203,10 @@ private:
     void castSpell(std::size_t spell, Monster* target);
     // Why spell `spell` can't be cast now (unknown, no slot, action used), or nullopt.
     std::optional<std::string> castingRefusal(std::size_t spell) const;
+    // The Wizard (Game/GameWizard.cpp): reading the spell scroll in inventory slot `slot` (copy it
+    // into the spellbook), and Arcane Recovery during a short rest.
+    void readScroll(int slot);
+    void arcaneRecovery();
     // The undead within Turn Undead's reach (30 ft, line of sight), by id.
     std::vector<int> undeadInTurningRange() const;
     void turnUndead();

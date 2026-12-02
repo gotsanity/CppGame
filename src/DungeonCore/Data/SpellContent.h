@@ -37,7 +37,9 @@ struct SpellContent {
 SpellContent parseSpells(const JsonFields& fields);
 
 // classes.json "spellcasting": { "ability": "wis", "slots": "<slot table name>",
-//                                "spellList": "class" | "known" }
-ClassSpellcasting parseClassSpellcasting(const JsonFields& fields, const SpellSlotTables& tables);
+//                                "spellList": "class" | "known",
+//                                "startingSpells"?: ["<spell id>", ...] }   ("known" only)
+ClassSpellcasting parseClassSpellcasting(
+    const JsonFields& fields, const SpellSlotTables& tables, const std::vector<SpellDefinition>& spells);
 
 } // namespace dungeon

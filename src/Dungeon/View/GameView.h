@@ -31,10 +31,15 @@ struct AbilityPrompt {
 
 // The casting menu (the exe's own state): C opens it for a caster; 1-9 cast the spell on that
 // line (a spell at a creature then opens targeting); C or another menu closes it. T uses Turn
-// Undead (Channel Divinity) directly.
+// Undead (Channel Divinity) directly. A Wizard's spellbook can hold more than 9 spells: 0 shows
+// the next page of 9.
 struct SpellMenu {
     bool open = false;
+    int page = 0;
 };
+
+// Spells per casting-menu page (keys 1-9).
+inline constexpr int spellMenuPageSize = 9;
 
 // The shop screen's view state, while trading: which list (buy or sell) and which line.
 struct ShopScreen {
