@@ -58,8 +58,23 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
             frame.put(area.left + column, area.top + row, glyphFor(tile), attributes);
         }
     }
+    for (const MonsterView& monster : snapshot.monsters) {
+        const Position square = view.toScreen(monster.position);
+        if (square.x >= 0 && square.y >= 0 && square.x < area.width && square.y < area.height) {
+            frame.put(area.left + square.x, area.top + square.y, static_cast<wchar_t>(monster.glyph), console::colour::red);
+        }
+    }
     const Position player = view.toScreen(snapshot.playerPosition);
     frame.put(area.left + player.x, area.top + player.y, L'@', console::colour::yellow);
+}
+
+// The "Combat!" notice, centred on the top row of the map view while combat lasts.
+void drawCombatBanner(console::ScreenBuffer& frame)
+{
+    constexpr std::string_view banner = "  Combat!  ";
+    const ScreenRect& area = layout::map;
+    const int left = area.left + (area.width - static_cast<int>(banner.size())) / 2;
+    frame.text(left, area.top, banner, console::colour::combatBanner);
 }
 
 void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats, bool paused)
@@ -114,6 +129,9 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
 {
     frame.clear();
     drawMap(frame, snapshot);
+    if (snapshot.mode == GameMode::Combat) {
+        drawCombatBanner(frame);
+    }
     drawDividers(frame);
     drawStats(frame, snapshot.stats, snapshot.paused);
     drawLog(frame, messages);

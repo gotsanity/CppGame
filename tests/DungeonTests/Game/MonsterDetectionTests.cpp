@@ -167,12 +167,13 @@ TEST(MonsterDetection, AnExploringGameShowsEveryMonsterWithItsGlyphAndPosition)
         "##########",
     }, goblinSentry);
 
-    const MonsterView& goblin = onlyMonster(game.snapshot());
+    const Snapshot snapshot = game.snapshot();
+    const MonsterView& goblin = onlyMonster(snapshot);
     EXPECT_EQ(goblin.glyph, 'g');
     EXPECT_EQ(goblin.name, "goblin");
     EXPECT_EQ(goblin.position, (Position{8, 1}));
     EXPECT_EQ(goblin.hitPoints, 7);
-    EXPECT_EQ(game.snapshot().mode, GameMode::Exploration);
+    EXPECT_EQ(snapshot.mode, GameMode::Exploration);
 }
 
 } // namespace

@@ -24,6 +24,8 @@ struct Settings {
     int chordWindowMs = 60;
     // Each monster takes a wander step on its own timer, re-rolled in this range.
     MillisecondRange monsterWanderIntervalMs{500, 1000};
+    // How many monsters are placed on each new floor (fewer if the floor has too little room).
+    int monstersPerFloor = 8;
 
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;

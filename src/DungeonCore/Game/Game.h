@@ -2,7 +2,9 @@
 
 #include "Core/RandomSource.h"
 #include "Data/ContentSet.h"
+#include "Entities/Monster.h"
 #include "Game/Command.h"
+#include "Game/GameMode.h"
 #include "Game/MessageLog.h"
 #include "Game/PlayerStats.h"
 #include "Game/Settings.h"
@@ -15,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dungeon {
@@ -31,6 +34,9 @@ public:
     // `content` is everything loaded from the JSON data files (Data/ContentLoader.h),
     // including the settings from config.json.
     Game(std::unique_ptr<RandomSource> random, ContentSet content);
+    // As above, with every floor built by `generator` instead of the shipped generators.
+    // For tests that stage exact geometry (see tests/DungeonTests/Support/StagedGame.h).
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -40,6 +46,12 @@ public:
 
     // The tuning values this game was built with (tick rate, movement interval, chord window, ...).
     const Settings& settings() const { return content_.settings; }
+
+    // Puts a monster of definition `definitionId` (from monsters.json) on `position` of the
+    // current floor, unaware, with its wander timer started. Returns its id (as in MonsterView).
+    // Throws std::invalid_argument for an unknown id or a square that isn't free walkable floor.
+    // Floors get their monsters automatically; this is for staging exact scenarios in tests.
+    int placeMonster(std::string_view definitionId, Position position);
 
 private:
     void handle(const MoveCommand& command);
@@ -51,6 +63,15 @@ private:
     // one, and puts the player on its start square. The one place floors are created.
     void enterFloor(int depth);
     void advanceOneTick();
+    void placeMonstersOnFloor(std::uint64_t floorSeed);
+    void wanderMonsters();
+    void wander(Monster& monster);
+    int rollWanderTicks(const Monster& monster, RandomSource& random) const;
+    bool isOccupied(Position position) const;
+    // Exploration: every monster within its detection radius and with line of sight to the
+    // player becomes aware; if any did, combat starts.
+    void checkDetection();
+    void startCombat();
     void stepPlayer(Direction direction, bool reportBump);
 
     std::unique_ptr<RandomSource> random_;
@@ -62,6 +83,9 @@ private:
     Position player_;
     std::uint64_t tick_ = 0;
     bool paused_ = false;
+    GameMode mode_ = GameMode::Exploration;
+    std::vector<Monster> monsters_; // on the current floor; replaced by enterFloor
+    int nextMonsterId_ = 1;
     std::optional<Direction> heldMove_;
     int ticksUntilNextStep_ = 0;
     MessageLog log_;

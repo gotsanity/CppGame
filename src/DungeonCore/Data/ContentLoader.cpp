@@ -86,6 +86,14 @@ Settings parseSettings(const JsonFields& fields)
 
     settings.monsterWanderIntervalMs = parseWanderInterval(fields.requiredObject("monsterWanderIntervalMs"));
 
+    // Optional: without it the Settings default applies.
+    if (fields.has("monstersPerFloor")) {
+        settings.monstersPerFloor = fields.requiredInt("monstersPerFloor");
+        if (settings.monstersPerFloor < 0) {
+            fields.fail("monstersPerFloor", "must not be negative, got " + std::to_string(settings.monstersPerFloor));
+        }
+    }
+
     // Optional: without a "floor" section the FloorSettings defaults apply.
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));

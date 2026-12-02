@@ -1,9 +1,16 @@
 #include "Game/Game.h"
 
+#include "Core/SeededRandom.h"
+#include "Entities/MonsterPlacement.h"
+#include "World/LineOfSight.h"
 #include "World/RoomsAndCorridorsGenerator.h"
 
 #include <cassert>
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <variant>
@@ -33,6 +40,18 @@ std::uint64_t floorSeedFor(std::uint64_t runSeed, int depth)
     return z ^ (z >> 31);
 }
 
+// Monster placement draws from its own stream, derived from the floor seed, so it never shifts
+// the run's other random draws and a floor (with its monsters) depends only on run + depth.
+constexpr std::uint64_t monsterPlacementStream = 0x6D6F6E7374657273ull; // "monsters"
+
+// New monsters never start within this many squares of the player's start.
+constexpr int placementSafeDistance = 10;
+
+constexpr std::array<Direction, 8> allDirections{
+    Direction::North, Direction::NorthEast, Direction::East, Direction::SouthEast,
+    Direction::South, Direction::SouthWest, Direction::West, Direction::NorthWest,
+};
+
 } // namespace
 
 Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
@@ -41,9 +60,14 @@ Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
 }
 
 Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
+    : Game{std::move(random), std::move(content), std::make_unique<RoomsAndCorridorsGenerator>()}
+{
+}
+
+Game::Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator)
     : random_{std::move(random)}
     , content_{std::move(content)}
-    , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
+    , generator_{std::move(generator)}
     , runSeed_{drawRunSeed(*random_)}
     , floor_{1, 1}
 {
@@ -58,6 +82,112 @@ void Game::enterFloor(int depth)
     floor_ = std::move(generated.floor); // the previous floor is discarded: there is no way back up
     player_ = generated.start;
     depth_ = depth;
+    placeMonstersOnFloor(seed);
+}
+
+void Game::placeMonstersOnFloor(std::uint64_t floorSeed)
+{
+    monsters_.clear(); // monsters belong to their floor
+    if (content_.monsters.empty()) {
+        return;
+    }
+    SeededRandom placement{floorSeed ^ monsterPlacementStream};
+    const std::vector<Position> squares =
+        chooseMonsterSquares(floor_, player_, settings().monstersPerFloor, placementSafeDistance, placement);
+    for (const Position square : squares) {
+        Monster monster;
+        monster.id = nextMonsterId_++;
+        monster.definition = static_cast<std::size_t>(
+            placement.uniformInt(0, static_cast<int>(content_.monsters.size()) - 1));
+        monster.position = square;
+        monster.hitPoints = content_.monsters[monster.definition].stats.hitPoints;
+        monster.ticksUntilWander = rollWanderTicks(monster, placement);
+        monsters_.push_back(monster);
+    }
+}
+
+int Game::placeMonster(std::string_view definitionId, Position position)
+{
+    const auto found = std::find_if(content_.monsters.begin(), content_.monsters.end(),
+        [&](const MonsterDefinition& definition) { return definition.id == definitionId; });
+    if (found == content_.monsters.end()) {
+        throw std::invalid_argument{"unknown monster id: " + std::string{definitionId}};
+    }
+    if (!floor_.isWalkable(position) || isOccupied(position)) {
+        throw std::invalid_argument{"a monster can only be placed on a free walkable square"};
+    }
+    Monster monster;
+    monster.id = nextMonsterId_++;
+    monster.definition = static_cast<std::size_t>(found - content_.monsters.begin());
+    monster.position = position;
+    monster.hitPoints = found->stats.hitPoints;
+    monster.ticksUntilWander = rollWanderTicks(monster, *random_);
+    monsters_.push_back(monster);
+    return monster.id;
+}
+
+int Game::rollWanderTicks(const Monster& monster, RandomSource& random) const
+{
+    const MillisecondRange& range = content_.monsters[monster.definition].wanderIntervalMs;
+    return settings().ticksFor(random.uniformInt(range.min, range.max));
+}
+
+bool Game::isOccupied(Position position) const
+{
+    return position == player_
+        || std::any_of(monsters_.begin(), monsters_.end(),
+               [&](const Monster& monster) { return monster.position == position; });
+}
+
+void Game::wanderMonsters()
+{
+    for (Monster& monster : monsters_) {
+        if (--monster.ticksUntilWander <= 0) {
+            wander(monster);
+            monster.ticksUntilWander = rollWanderTicks(monster, *random_);
+        }
+    }
+}
+
+void Game::wander(Monster& monster)
+{
+    // One step in a random direction; a blocked direction means it stays put this time.
+    const Direction direction = allDirections[static_cast<std::size_t>(
+        random_->uniformInt(0, static_cast<int>(allDirections.size()) - 1))];
+    const Position target = monster.position + offsetOf(direction);
+    if (floor_.isWalkable(target) && !isOccupied(target)) {
+        monster.position = target;
+    }
+}
+
+void Game::checkDetection()
+{
+    if (mode_ != GameMode::Exploration) {
+        return;
+    }
+    std::vector<const Monster*> spotted;
+    for (Monster& monster : monsters_) {
+        const MonsterDefinition& definition = content_.monsters[monster.definition];
+        if (gridDistance(monster.position, player_) <= definition.detectionRadius
+            && hasLineOfSight(floor_, monster.position, player_)) {
+            monster.aware = true;
+            spotted.push_back(&monster);
+        }
+    }
+    if (spotted.empty()) {
+        return;
+    }
+    startCombat();
+    for (const Monster* monster : spotted) {
+        log_.add("The " + content_.monsters[monster->definition].name + " spots you.");
+    }
+}
+
+void Game::startCombat()
+{
+    mode_ = GameMode::Combat;
+    heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
+    log_.add("Combat!");
 }
 
 void Game::submit(const Command& command)
@@ -68,10 +198,8 @@ void Game::submit(const Command& command)
 void Game::advanceTicks(int ticks)
 {
     assert(ticks >= 0);
-    if (paused_) {
-        return;
-    }
-    for (int i = 0; i < ticks; ++i) {
+    // Real time only runs while exploring: paused and combat both freeze the simulation.
+    for (int i = 0; i < ticks && !paused_ && mode_ == GameMode::Exploration; ++i) {
         advanceOneTick();
     }
 }
@@ -83,23 +211,34 @@ void Game::advanceOneTick()
         stepPlayer(*heldMove_, false);
         ticksUntilNextStep_ = settings().ticksFor(settings().moveIntervalMs);
     }
+    wanderMonsters();
+    checkDetection();
 }
 
 Snapshot Game::snapshot() const
 {
     PlayerStats stats = stats_;
     stats.depth = depth_;
-    return Snapshot{floor_, player_, tick_, stats, paused_};
+    std::vector<MonsterView> monsters;
+    monsters.reserve(monsters_.size());
+    for (const Monster& monster : monsters_) {
+        const MonsterDefinition& definition = content_.monsters[monster.definition];
+        monsters.push_back(
+            MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
+    }
+    return Snapshot{floor_, player_, tick_, stats, paused_, mode_, std::move(monsters)};
 }
 
 void Game::handle(const MoveCommand& command)
 {
-    if (paused_) {
+    // Combat movement is turn-based (a later ticket); exploration moves are ignored there.
+    if (paused_ || mode_ != GameMode::Exploration) {
         return;
     }
-    stepPlayer(command.direction, true);
     heldMove_ = command.direction;
     ticksUntilNextStep_ = settings().ticksFor(settings().moveIntervalMs);
+    stepPlayer(command.direction, true);
+    checkDetection();
 }
 
 void Game::handle(const StopMovingCommand&)
@@ -115,7 +254,7 @@ void Game::handle(const PauseCommand&)
 
 void Game::handle(const DescendCommand&)
 {
-    if (paused_) {
+    if (paused_ || mode_ != GameMode::Exploration) {
         return;
     }
     if (floor_.tileAt(player_) != Tile::DownStair) {
@@ -134,6 +273,9 @@ void Game::stepPlayer(Direction direction, bool reportBump)
             log_.add("You bump into a wall.");
         }
         return;
+    }
+    if (isOccupied(target)) {
+        return; // a monster is in the way (attacking it is a later ticket)
     }
     player_ = target;
 }
