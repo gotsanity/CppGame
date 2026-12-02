@@ -76,11 +76,12 @@ inline std::vector<Position> squaresWithTile(const Floor& floor, Tile tile)
     return found;
 }
 
-// True if some block of wall is completely encircled by walkable squares, i.e. there is a loop
-// the player can walk around. Walls are grouped 8-connected (the dual of orthogonal walking);
-// a wall group that never touches the floor's edge is enclosed.
-inline bool hasLoop(const Floor& floor)
+// The number of wall blocks completely encircled by walkable squares, i.e. the loops the player
+// can walk around. Walls are grouped 8-connected (the dual of orthogonal walking); a wall group
+// that never touches the floor's edge is enclosed.
+inline int countLoops(const Floor& floor)
 {
+    int loops = 0;
     Grid<char> seen{floor.width(), floor.height(), 0};
     for (int y = 0; y < floor.height(); ++y) {
         for (int x = 0; x < floor.width(); ++x) {
@@ -109,11 +110,16 @@ inline bool hasLoop(const Floor& floor)
                 }
             }
             if (!touchesEdge) {
-                return true;
+                ++loops;
             }
         }
     }
-    return false;
+    return loops;
+}
+
+inline bool hasLoop(const Floor& floor)
+{
+    return countLoops(floor) > 0;
 }
 
 } // namespace dungeon::test

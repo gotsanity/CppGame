@@ -1,31 +1,24 @@
 #include "Game/Game.h"
 
-#include "World/StarterRoom.h"
+#include "World/RoomsAndCorridorsGenerator.h"
 
 #include <cassert>
-#include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace dungeon {
 
 namespace {
 
-// Picks a uniformly random walkable square. The floor must contain at least one.
-Position randomWalkablePosition(const Floor& floor, RandomSource& random)
+constexpr int firstDepth = 1;
+
+// A floor seed drawn from the game's random source, so the game seed fixes every floor.
+std::uint64_t drawFloorSeed(RandomSource& random)
 {
-    std::vector<Position> walkable;
-    for (int y = 0; y < floor.height(); ++y) {
-        for (int x = 0; x < floor.width(); ++x) {
-            if (floor.isWalkable({x, y})) {
-                walkable.push_back({x, y});
-            }
-        }
-    }
-    assert(!walkable.empty());
-    const int last = static_cast<int>(walkable.size()) - 1;
-    return walkable[static_cast<std::size_t>(random.uniformInt(0, last))];
+    const auto high = static_cast<std::uint64_t>(random.uniformInt(0, 0x7FFFFFFF));
+    const auto low = static_cast<std::uint64_t>(random.uniformInt(0, 0x7FFFFFFF));
+    return (high << 31) | low;
 }
 
 } // namespace
@@ -33,9 +26,12 @@ Position randomWalkablePosition(const Floor& floor, RandomSource& random)
 Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
     : settings_{settings}
     , random_{std::move(random)}
-    , floor_{makeStarterRoom()}
-    , player_{randomWalkablePosition(floor_, *random_)}
+    , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
+    , floor_{1, 1}
 {
+    GeneratedFloor first = generator_->generate(drawFloorSeed(*random_), firstDepth, settings_.floor);
+    floor_ = std::move(first.floor);
+    player_ = first.start;
     log_.add("You enter the dungeon.");
 }
 

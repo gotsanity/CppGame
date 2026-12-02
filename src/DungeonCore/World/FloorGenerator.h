@@ -1,34 +1,12 @@
 #pragma once
 
 #include "World/Floor.h"
+#include "World/FloorSettings.h"
 #include "World/Position.h"
 
 #include <cstdint>
 
 namespace dungeon {
-
-// Tuning for floor generation. Every generator reads the shared fields; generator-specific
-// fields live in their own sub-struct. These defaults stand in until the JSON config (ticket 04)
-// supplies the values.
-struct FloorSettings {
-    int width = 80;
-    int height = 30;
-
-    // Extra corridors added after the spanning tree, as a percentage of the possible links
-    // between neighbouring rooms. Used by the room-based generators (MST, BSP).
-    int loopPercent = 20;
-
-    struct Rooms {
-        int minSize = 4; // interior width/height, in squares
-        int maxSize = 10;
-        int maxRooms = 12;
-        int placementAttempts = 80;
-
-        friend bool operator==(const Rooms&, const Rooms&) = default;
-    } rooms;
-
-    friend bool operator==(const FloorSettings&, const FloorSettings&) = default;
-};
 
 // What a generator returns: the floor (tiles + regions), where the player starts, and the one
 // down-stair (also present on the floor as Tile::DownStair).

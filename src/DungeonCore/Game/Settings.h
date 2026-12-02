@@ -1,5 +1,7 @@
 #pragma once
 
+#include "World/FloorSettings.h"
+
 #include <algorithm>
 
 namespace dungeon {
@@ -14,6 +16,9 @@ struct Settings {
     // Two WASD keys pressed within this window form a diagonal chord. Read by the executable's
     // input layer only; the facade never sees chords, just 8-way moves.
     int chordWindowMs = 60;
+
+    // Floor generation tuning (size, loop percentage, room limits).
+    FloorSettings floor;
 
     // A duration in whole ticks (rounded to nearest, at least one tick).
     constexpr int ticksFor(int milliseconds) const

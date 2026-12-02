@@ -1,0 +1,30 @@
+#pragma once
+
+namespace dungeon {
+
+// Tuning for floor generation, held in Game's Settings (Settings::floor) so the JSON config
+// (ticket 04) can fill it. Every generator reads the shared fields; generator-specific fields
+// live in their own sub-struct. Every field keeps a sensible default.
+struct FloorSettings {
+    // Floors are bigger than the map view; the view scrolls (ticket 03).
+    int width = 160;
+    int height = 60;
+
+    // Extra corridors added after the spanning tree, as a percentage of the possible links
+    // between neighbouring rooms (spec: about 15-25%). Used by the room-based generators.
+    int loopPercent = 20;
+
+    // Room placement (room placement + MST generator; BSP may reuse the size limits).
+    struct Rooms {
+        int minSize = 4; // interior width/height, in squares
+        int maxSize = 12;
+        int maxRooms = 30;
+        int placementAttempts = 300;
+
+        friend bool operator==(const Rooms&, const Rooms&) = default;
+    } rooms;
+
+    friend bool operator==(const FloorSettings&, const FloorSettings&) = default;
+};
+
+} // namespace dungeon

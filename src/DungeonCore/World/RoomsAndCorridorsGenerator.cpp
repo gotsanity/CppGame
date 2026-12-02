@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -147,21 +149,106 @@ std::uint64_t floorSeed(std::uint64_t seed, int depth)
     return z ^ (z >> 31);
 }
 
+bool sameLink(const Link& x, const Link& y)
+{
+    return (x.a == y.a && x.b == y.b) || (x.a == y.b && x.b == y.a);
+}
+
+// The possible links between neighbouring rooms: each room paired with its few nearest rooms.
+std::vector<Link> neighbourLinks(const std::vector<Rect>& rooms)
+{
+    constexpr std::size_t neighboursPerRoom = 3;
+    std::vector<Link> links;
+    for (std::size_t i = 0; i < rooms.size(); ++i) {
+        std::vector<std::size_t> others;
+        for (std::size_t j = 0; j < rooms.size(); ++j) {
+            if (j != i) {
+                others.push_back(j);
+            }
+        }
+        const auto distanceTo = [&](std::size_t j) { return manhattan(rooms[i].centre(), rooms[j].centre()); };
+        std::stable_sort(others.begin(), others.end(),
+                         [&](std::size_t p, std::size_t q) { return distanceTo(p) < distanceTo(q); });
+        others.resize(std::min(others.size(), neighboursPerRoom));
+        for (const std::size_t j : others) {
+            const Link link{std::min(i, j), std::max(i, j)};
+            if (std::none_of(links.begin(), links.end(), [&](const Link& l) { return sameLink(l, link); })) {
+                links.push_back(link);
+            }
+        }
+    }
+    return links;
+}
+
+template <typename T>
+void shuffle(std::vector<T>& items, RandomSource& random)
+{
+    for (int i = static_cast<int>(items.size()) - 1; i > 0; --i) {
+        std::swap(items[static_cast<std::size_t>(i)], items[static_cast<std::size_t>(random.uniformInt(0, i))]);
+    }
+}
+
+// Rooms joined into one connected, loop-containing layout, or nullopt if this attempt's rooms
+// could not make a loop (e.g. too few of them).
+std::optional<Floor> tryLayout(const FloorSettings& settings, RandomSource& random, std::vector<Rect>& rooms)
+{
+    rooms = placeRooms(settings, random);
+    if (rooms.size() < 3) {
+        return std::nullopt;
+    }
+    Floor floor{settings.width, settings.height, Tile::Wall};
+    for (const Rect& room : rooms) {
+        carveRoom(floor, room);
+    }
+    const std::vector<Link> tree = minimumSpanningTree(rooms);
+    for (const Link& link : tree) {
+        carveCorridor(floor, rooms[link.a], rooms[link.b], random);
+    }
+
+    // Loop corridors: loopPercent of the neighbour links, at least one, never repeating a tree link.
+    const std::vector<Link> neighbours = neighbourLinks(rooms);
+    std::vector<Link> extras;
+    for (const Link& link : neighbours) {
+        if (std::none_of(tree.begin(), tree.end(), [&](const Link& t) { return sameLink(t, link); })) {
+            extras.push_back(link);
+        }
+    }
+    shuffle(extras, random);
+    const auto wanted = static_cast<std::size_t>(
+        std::max(1, (settings.loopPercent * static_cast<int>(neighbours.size()) + 50) / 100));
+    std::size_t carved = 0;
+    for (const Link& link : extras) {
+        // Past the wanted count, keep adding only until a corridor actually closes a loop.
+        if (carved >= wanted && hasLoop(floor)) {
+            break;
+        }
+        carveCorridor(floor, rooms[link.a], rooms[link.b], random);
+        ++carved;
+    }
+    if (!hasLoop(floor)) {
+        return std::nullopt;
+    }
+    return floor;
+}
+
 } // namespace
 
 GeneratedFloor RoomsAndCorridorsGenerator::generate(std::uint64_t seed, int depth, const FloorSettings& settings) const
 {
     SeededRandom random{floorSeed(seed, depth)};
 
-    Floor floor{settings.width, settings.height, Tile::Wall};
-    const std::vector<Rect> rooms = placeRooms(settings, random);
-    assert(rooms.size() >= 2);
-    for (const Rect& room : rooms) {
-        carveRoom(floor, room);
+    // A failed attempt draws fresh rooms from the same stream, so the result is still a pure
+    // function of seed, depth and settings.
+    constexpr int maxAttempts = 50;
+    std::vector<Rect> rooms;
+    std::optional<Floor> layout;
+    for (int attempt = 0; attempt < maxAttempts && !layout; ++attempt) {
+        layout = tryLayout(settings, random, rooms);
     }
-    for (const Link& link : minimumSpanningTree(rooms)) {
-        carveCorridor(floor, rooms[link.a], rooms[link.b], random);
+    if (!layout) {
+        throw std::invalid_argument("RoomsAndCorridorsGenerator: settings leave no room for a looped floor");
     }
+    Floor floor = std::move(*layout);
 
     const auto startRoom = static_cast<std::size_t>(random.uniformInt(0, static_cast<int>(rooms.size()) - 1));
     const Position start = randomTileIn(rooms[startRoom], random);

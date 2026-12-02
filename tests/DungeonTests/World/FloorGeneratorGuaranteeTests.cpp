@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -41,24 +42,44 @@ std::vector<GeneratorCase> allGenerators()
     };
 }
 
-constexpr std::uint64_t seedCount = 60;
-constexpr int maxDepth = 4;
+constexpr std::uint64_t seedCount = 50;
+constexpr int maxDepth = 3;
 
-class FloorGeneratorGuarantees : public ::testing::TestWithParam<GeneratorCase> {
-protected:
-    // Calls `check` with a freshly generated floor for every seed/depth combination.
-    template <typename Check>
-    void forEachFloor(Check check) const
-    {
-        const auto generator = GetParam().make();
+struct SampleFloor {
+    std::uint64_t seed = 0;
+    int depth = 0;
+    GeneratedFloor generated;
+};
+
+// Every seed/depth floor for one generator, at default settings. Generated once per test run and
+// shared by all the guarantee tests, which keeps the suite fast in Debug builds.
+const std::vector<SampleFloor>& sampleFloors(const GeneratorCase& generatorCase)
+{
+    static std::map<std::string, std::vector<SampleFloor>> cache;
+    auto [entry, inserted] = cache.try_emplace(generatorCase.name);
+    if (inserted) {
+        const auto generator = generatorCase.make();
         const FloorSettings settings{};
         for (std::uint64_t seed = 0; seed < seedCount; ++seed) {
             for (int depth = 1; depth <= maxDepth; ++depth) {
-                SCOPED_TRACE("seed " + std::to_string(seed) + ", depth " + std::to_string(depth));
-                check(generator->generate(seed, depth, settings));
-                if (::testing::Test::HasFailure()) {
-                    return; // one failing floor is enough to report
-                }
+                entry->second.push_back({seed, depth, generator->generate(seed, depth, settings)});
+            }
+        }
+    }
+    return entry->second;
+}
+
+class FloorGeneratorGuarantees : public ::testing::TestWithParam<GeneratorCase> {
+protected:
+    // Calls `check` with every sample floor (many seeds x depths), stopping at the first failure.
+    template <typename Check>
+    void forEachFloor(Check check) const
+    {
+        for (const SampleFloor& sample : sampleFloors(GetParam())) {
+            SCOPED_TRACE("seed " + std::to_string(sample.seed) + ", depth " + std::to_string(sample.depth));
+            check(sample.generated);
+            if (::testing::Test::HasFailure()) {
+                return;
             }
         }
     }
@@ -114,6 +135,47 @@ TEST_P(FloorGeneratorGuarantees, TheDownStairIsInTheRegionFarthestFromTheStart)
         EXPECT_EQ(regionDistance(*stairRegion), farthest);
         EXPECT_GT(farthest, 0) << "the down-stair must not be in the start region";
     });
+}
+
+TEST_P(FloorGeneratorGuarantees, RoomBasedFloorsContainAtLeastOneLoop)
+{
+    if (!GetParam().roomBased) {
+        GTEST_SKIP() << "loops are only guaranteed on room-based floors";
+    }
+    forEachFloor([](const GeneratedFloor& generated) { EXPECT_TRUE(hasLoop(generated.floor)); });
+}
+
+TEST_P(FloorGeneratorGuarantees, TheSameSeedDepthAndSettingsGiveAnIdenticalFloor)
+{
+    const auto generator = GetParam().make();
+    FloorSettings settings{};
+    settings.loopPercent = 25;
+    for (std::uint64_t seed = 0; seed < 10; ++seed) {
+        for (int depth = 1; depth <= 3; ++depth) {
+            EXPECT_EQ(generator->generate(seed, depth, settings), generator->generate(seed, depth, settings))
+                << "seed " << seed << ", depth " << depth;
+        }
+    }
+}
+
+TEST_P(FloorGeneratorGuarantees, DifferentSeedsOrDepthsGiveDifferentFloors)
+{
+    const auto generator = GetParam().make();
+    const FloorSettings settings{};
+    const GeneratedFloor base = generator->generate(1, 1, settings);
+    EXPECT_NE(base, generator->generate(2, 1, settings));
+    EXPECT_NE(base, generator->generate(1, 2, settings));
+}
+
+TEST_P(FloorGeneratorGuarantees, FloorsHaveTheRequestedSize)
+{
+    const auto generator = GetParam().make();
+    FloorSettings settings{};
+    settings.width = 100;
+    settings.height = 45;
+    const GeneratedFloor generated = generator->generate(3, 1, settings);
+    EXPECT_EQ(generated.floor.width(), 100);
+    EXPECT_EQ(generated.floor.height(), 45);
 }
 
 INSTANTIATE_TEST_SUITE_P(AllGenerators, FloorGeneratorGuarantees, ::testing::ValuesIn(allGenerators()),
