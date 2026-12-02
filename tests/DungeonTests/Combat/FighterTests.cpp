@@ -351,6 +351,25 @@ TEST(ExtraAttack, AtLevelFiveTheAttackActionMakesTwoAttacks)
     EXPECT_EQ(fight.dice.pending(), 0u);
 }
 
+TEST(ExtraAttack, AppliesToAttacksMadeThroughTargeting)
+{
+    StagedFight fight = fighterFight(5);
+    fight.game.submit(ChooseFightingStyleCommand{"dueling"});
+    giveAndEquip(fight.game, "longsword", "Longsword");
+    giveAndEquip(fight.game, "shield", "Shield");
+    startFight(fight);
+
+    fight.dice.forceD20(15);
+    fight.dice.forceDie(8, 4);
+    fight.dice.forceD20(15);
+    fight.dice.forceDie(8, 4);
+    fight.game.submit(TargetAttackCommand{}); // one target in reach: attacks straight away
+    fight.game.submit(ConfirmTargetCommand{}); // in case targeting opened
+
+    EXPECT_EQ(linesContaining(fight.game, "You attack the goblin"), 2);
+    EXPECT_EQ(goblinHitPoints(fight.game), 40 - 9 - 9); // each hit: 4 + STR 3 + Dueling 2
+}
+
 TEST(ExtraAttack, BeforeLevelFiveTheAttackActionIsOneAttack)
 {
     StagedFight fight = fighterFight(4);
