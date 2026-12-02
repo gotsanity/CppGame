@@ -66,7 +66,6 @@ private:
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
-    std::unique_ptr<FloorGenerator> generator_;
     std::uint64_t runSeed_; // every floor's seed derives from this and its depth
     int depth_ = 1;         // the depth rating: the current floor's level, starting at 1
     Floor floor_;
