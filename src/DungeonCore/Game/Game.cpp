@@ -1,5 +1,7 @@
 #include "Game/Game.h"
 
+#include "Entities/FighterFeatures.h"
+
 #include "Core/SeededRandom.h"
 #include "Entities/MonsterPlacement.h"
 #include "World/FloorGeneratorSelection.h"
@@ -227,6 +229,7 @@ void Game::advanceOneTick()
 void Game::setPlayerCharacter(const PlayerCharacter& character)
 {
     character_ = character;
+    grantFighterResources(character_); // a hand-built character gets its features' uses too
     refreshArmourClass();
     if (character_.trait.revealRadius) {
         setPlayerRevealRadius(*character_.trait.revealRadius);
@@ -280,6 +283,7 @@ Snapshot Game::snapshot() const
     fillLevellingStats(stats); // XP, hit dice, pending improvements (GameLevelling.cpp)
     stats.resources = character_.resources.all();
     stats.shortRestAvailable = !shortRestTaken_;
+    fillFighterStats(stats);   // fighting style, Second Wind / Action Surge uses (GameFighter.cpp)
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {

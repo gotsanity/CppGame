@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace dungeon {
 
@@ -19,6 +20,9 @@ struct AttackProfile {
     bool advantage = false;    // roll two d20s and use the higher (cancels out with disadvantage)
     // Halfling Lucky: a natural 1 is rerolled once and the new roll used.
     bool rerollNaturalOnes = false;
+    // Great Weapon Fighting: a damage die that comes up this or lower is rerolled once and the
+    // new roll used (0: never).
+    int rerollDamageDiceAtOrBelow = 0;
 };
 
 // The player's attacks (weapon, ability, properties) are worked out in Combat/PlayerGear.h.
@@ -41,7 +45,8 @@ struct AttackResult {
     bool hit = false;
     bool critical = false;
     DiceExpression damageDice; // as rolled (doubled dice on a critical)
-    DiceRoll damageRoll;       // empty when the attack missed
+    DiceRoll damageRoll;       // empty when the attack missed (rerolled dice show their new value)
+    std::vector<int> rerolledDamageDice; // the damage dice rerolled (Great Weapon Fighting), as first rolled
     int damage = 0;
 };
 

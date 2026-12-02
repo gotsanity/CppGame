@@ -100,8 +100,10 @@ private:
     Key drop_{'X'};
     Key offHand_{'R'};
     Key bonusAttack_{'B'};
-    Key hide_{'H'}; // Cunning Action: Hide
-    Key dash_{'Q'}; // Cunning Action: Dash
+    Key secondWind_{'H'};  // Fighter: Second Wind
+    Key actionSurge_{'Q'}; // Fighter: Action Surge
+    Key hide_{'K'}; // Rogue Cunning Action: Hide (sneaK)
+    Key dash_{'J'}; // Rogue Cunning Action: Dash
     std::array<Key, 7> unequip_{{{'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}}};
     bool inventoryOpen_ = false;
     bool shopOpen_ = false;

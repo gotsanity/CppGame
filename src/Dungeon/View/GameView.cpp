@@ -2,10 +2,12 @@
 
 #include "Display/ScreenLayout.h"
 #include "Display/Viewport.h"
+#include "Entities/FightingStyle.h"
 #include "Items/Inventory.h"
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -180,7 +182,7 @@ int drawInitiative(console::ScreenBuffer& frame, const CombatView& combat, int r
 {
     const ScreenRect& area = layout::statsPanel;
     textIn(frame, area, row++, "Initiative (round " + std::to_string(combat.round) + ")", console::colour::darkGrey);
-    const int lastRow = area.height - 5; // leave room for the turn line and the key hints
+    const int lastRow = area.height - 6; // leave room for the turn line and the key hints
     for (const InitiativeView& entry : combat.order) {
         if (row >= lastRow) {
             textIn(frame, area, row++, "  ...", console::colour::darkGrey);
@@ -230,6 +232,24 @@ void drawAbilityPrompt(console::ScreenBuffer& frame, const PlayerStats& stats, c
     }
 }
 
+// A Fighting Style still to choose: a hint, or (prompt open) the styles on offer.
+void drawFightingStylePrompt(console::ScreenBuffer& frame, const PlayerStats& stats, const AbilityPrompt& prompt, int& row)
+{
+    const ScreenRect& area = layout::statsPanel;
+    if (!stats.choosingFightingStyle) {
+        return;
+    }
+    if (!prompt.styleOpen) {
+        textIn(frame, area, row++, "Y: choose a fighting style", console::colour::yellow);
+        return;
+    }
+    textIn(frame, area, row++, "Fighting style  Y: later", console::colour::yellow);
+    const std::span<const FightingStyleOption> styles = fightingStyles();
+    for (std::size_t i = 0; i < styles.size(); ++i) {
+        textIn(frame, area, row++, std::to_string(i + 1) + " " + std::string{styles[i].name}, console::colour::white);
+    }
+}
+
 void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const AbilityPrompt& prompt)
 {
     const PlayerStats& stats = snapshot.stats;
@@ -258,6 +278,10 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
     textIn(frame, area, row++, "Depth " + std::to_string(stats.depth), value);
     textIn(frame, area, row++, "Gold  " + std::to_string(stats.gold), value);
     drawAbilityPrompt(frame, stats, prompt, row);
+    drawFightingStylePrompt(frame, stats, prompt, row);
+    if (!stats.fightingStyle.empty()) {
+        textIn(frame, area, row++, "Style " + stats.fightingStyle, value);
+    }
     ++row;
 
     textIn(frame, area, row++, "Equipment", label);
@@ -287,9 +311,17 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
         textIn(frame, area, area.height - 1, "Esc: leave", label);
     }
     else if (snapshot.mode == GameMode::Combat) {
+        const bool secondWind = std::any_of(stats.resources.begin(), stats.resources.end(),
+            [](const LimitedResource& resource) { return resource.id == "second_wind"; });
+        const bool actionSurge = std::any_of(stats.resources.begin(), stats.resources.end(),
+            [](const LimitedResource& resource) { return resource.id == "action_surge"; });
+        if (secondWind || actionSurge) {
+            textIn(frame, area, area.height - 5,
+                std::string{secondWind ? "H: 2nd wind  " : ""} + (actionSurge ? "Q: action surge" : ""), label);
+        }
         textIn(frame, area, area.height - 4, "WASD: step / bump to attack", label);
         textIn(frame, area, area.height - 3, "F: attack B: off hand Spc: end", label);
-        textIn(frame, area, area.height - 2, "G: get I: inv H: hide Q: dash", label);
+        textIn(frame, area, area.height - 2, "G: get I: inv K: hide J: dash", label);
         textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }
     else {

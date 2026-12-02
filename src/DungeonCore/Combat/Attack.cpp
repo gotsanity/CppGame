@@ -48,6 +48,14 @@ AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass,
             result.damageDice.count *= 2;
         }
         result.damageRoll = roll(attacker.damage, random, result.critical);
+        for (int& die : result.damageRoll.dice) { // Great Weapon Fighting: reroll low dice once
+            if (die <= attacker.rerollDamageDiceAtOrBelow) {
+                result.rerolledDamageDice.push_back(die);
+                const int rerolled = random.uniformInt(1, attacker.damage.sides);
+                result.damageRoll.total += rerolled - die;
+                die = rerolled;
+            }
+        }
         result.damage = std::max(0, result.damageRoll.total);
     }
     return result;
