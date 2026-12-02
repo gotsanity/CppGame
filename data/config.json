@@ -13,6 +13,11 @@
     "toHitPerBoost": 1,
     "armourClassPerBoost": 1
   },
+  "levelling": {
+    "hitPoints": "average",
+    "abilityScoreMaximum": 20,
+    "pastTable": { "experiencePerLevel": 50000, "hitPointsPerLevel": 5, "abilityIncreaseEveryLevels": 2 }
+  },
   "floor": {
     "width": 160,
     "height": 60,

@@ -195,6 +195,35 @@ void handleInventoryKey(dungeon::input::InventoryKey key, dungeon::view::Invento
     screen.clampTo(static_cast<int>(game.snapshot().inventory.size()));
 }
 
+// The ability score improvement prompt's keys (see view::AbilityPrompt): U opens/closes it while
+// an improvement is pending; 1-6 pick STR..CHA. The facade does the rules (and any refusal).
+void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dungeon::Game& game)
+{
+    const int points = game.snapshot().stats.pendingAbilityPoints;
+    if (key == 'U') {
+        prompt = {points > 0 && !prompt.open, -1};
+        return;
+    }
+    if (!prompt.open || key < '1' || key > '6') {
+        return;
+    }
+    constexpr dungeon::Ability abilities[]{dungeon::Ability::Strength, dungeon::Ability::Dexterity,
+        dungeon::Ability::Constitution, dungeon::Ability::Intelligence, dungeon::Ability::Wisdom,
+        dungeon::Ability::Charisma};
+    const int pick = key - '1';
+    if (points >= 2 && prompt.firstPick < 0) {
+        prompt.firstPick = pick;
+        return;
+    }
+    if (points >= 2) {
+        game.submit(dungeon::ImproveAbilitiesCommand{abilities[prompt.firstPick], abilities[pick]});
+    }
+    else {
+        game.submit(dungeon::ImproveAbilitiesCommand{abilities[pick], std::nullopt});
+    }
+    prompt = {false, -1};
+}
+
 // The number of lines on the shop screen's current list.
 int shopLines(const dungeon::Snapshot& snapshot, const dungeon::view::ShopScreen& screen)
 {
@@ -247,6 +276,7 @@ void run()
     bool quit = false;
 
     dungeon::view::InventoryScreen inventory;
+    dungeon::view::AbilityPrompt abilityPrompt;
     dungeon::view::ShopScreen shop;
 
     auto nextTick = clock::now();
@@ -280,6 +310,7 @@ void run()
             if (game && game->snapshot().mode != dungeon::GameMode::CharacterCreation) {
                 input.emplace(std::chrono::milliseconds{settings.chordWindowMs});
                 inventory = {};
+                abilityPrompt = {};
             }
         }
         else {
@@ -293,6 +324,9 @@ void run()
                 handleShopKey(key, shop, *game);
             }
             input->setInventoryOpen(inventory.open);
+            for (const int key : menuKeys) {
+                handleAbilityPromptKey(key, abilityPrompt, *game);
+            }
             recordIfFinished(recorder, game->snapshot(), title); // before Esc can end a fatal frame
             if (input->quitRequested()) {
                 if (game->snapshot().mode != dungeon::GameMode::Dead) {
@@ -331,7 +365,7 @@ void run()
                     if (input) {
                         input->setShopOpen(trading);
                     }
-                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, shop);
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, shop, abilityPrompt);
                 }
             }
             renderer.present(frame);
