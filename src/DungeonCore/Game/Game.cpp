@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <cstdint>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -13,12 +14,23 @@ namespace {
 
 constexpr int firstDepth = 1;
 
-// A floor seed drawn from the game's random source, so the game seed fixes every floor.
-std::uint64_t drawFloorSeed(RandomSource& random)
+// The run seed: drawn once from the game's random source, so the game seed fixes every floor.
+std::uint64_t drawRunSeed(RandomSource& random)
 {
     const auto high = static_cast<std::uint64_t>(random.uniformInt(0, 0x7FFFFFFF));
     const auto low = static_cast<std::uint64_t>(random.uniformInt(0, 0x7FFFFFFF));
     return (high << 31) | low;
+}
+
+// The seed of the floor at `depth`: a pure function of the run seed and the depth (a SplitMix64
+// finaliser over both), so every floor of a run is reproducible however many random draws the
+// floors above it consumed.
+std::uint64_t floorSeedFor(std::uint64_t runSeed, int depth)
+{
+    std::uint64_t z = runSeed + 0x9E3779B97F4A7C15ull * static_cast<std::uint64_t>(depth);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return z ^ (z >> 31);
 }
 
 } // namespace
@@ -32,12 +44,24 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
     : random_{std::move(random)}
     , content_{std::move(content)}
     , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
+    , runSeed_{drawRunSeed(*random_)}
     , floor_{1, 1}
     , revealed_{1, 1}
     , revealRadius_{content_.settings.revealRadius}
 {
-    enterFloor(generator_->generate(drawFloorSeed(*random_), firstDepth, settings().floor));
+    enterFloor(firstDepth);
     log_.add("You enter the dungeon.");
+}
+
+void Game::enterFloor(int depth)
+{
+    const std::uint64_t seed = floorSeedFor(runSeed_, depth);
+    GeneratedFloor generated = generator_->generate(seed, depth, settings().floor);
+    floor_ = std::move(generated.floor); // the previous floor is discarded: there is no way back up
+    revealed_ = RevealMap{floor_.width(), floor_.height()}; // a new floor starts fully hidden
+    player_ = generated.start;
+    depth_ = depth;
+    revealAroundPlayer();
 }
 
 void Game::submit(const Command& command)
@@ -71,14 +95,6 @@ void Game::setPlayerRevealRadius(int radius)
     revealRadius_ = radius;
 }
 
-void Game::enterFloor(GeneratedFloor generated)
-{
-    floor_ = std::move(generated.floor);
-    revealed_ = RevealMap{floor_.width(), floor_.height()};
-    player_ = generated.start;
-    revealAroundPlayer();
-}
-
 void Game::revealAroundPlayer()
 {
     const Region* region = floor_.regionAt(player_);
@@ -105,7 +121,9 @@ void Game::revealAroundPlayer()
 
 Snapshot Game::snapshot() const
 {
-    return Snapshot{floor_, revealed_, player_, tick_, stats_, paused_};
+    PlayerStats stats = stats_;
+    stats.depth = depth_;
+    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_};
 }
 
 void Game::handle(const MoveCommand& command)
@@ -127,6 +145,19 @@ void Game::handle(const PauseCommand&)
 {
     paused_ = !paused_;
     heldMove_.reset();
+}
+
+void Game::handle(const DescendCommand&)
+{
+    if (paused_) {
+        return;
+    }
+    if (floor_.tileAt(player_) != Tile::DownStair) {
+        log_.add("There is no way down here.");
+        return;
+    }
+    enterFloor(depth_ + 1);
+    log_.add("You descend to depth " + std::to_string(depth_) + ".");
 }
 
 void Game::stepPlayer(Direction direction, bool reportBump)

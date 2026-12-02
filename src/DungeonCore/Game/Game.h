@@ -52,11 +52,13 @@ private:
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);
+    void handle(const DescendCommand& command);
 
+    // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
+    // one, and puts the player on its start square. The one place floors are created. The new
+    // floor starts hidden except for what the player reveals from the start.
+    void enterFloor(int depth);
     void advanceOneTick();
-    // Makes `generated` the current floor and puts the player on its start. The floor starts
-    // hidden except for what the player reveals from there.
-    void enterFloor(GeneratedFloor generated);
     // Reveals around the player: inside a Room, the whole room and its walls; anywhere else
     // (corridors, caves), every square within the player's reveal radius.
     void revealAroundPlayer();
@@ -65,6 +67,8 @@ private:
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
     std::unique_ptr<FloorGenerator> generator_;
+    std::uint64_t runSeed_; // every floor's seed derives from this and its depth
+    int depth_ = 1;         // the depth rating: the current floor's level, starting at 1
     Floor floor_;
     RevealMap revealed_; // reveal state of floor_; enterFloor replaces both together
     Position player_;

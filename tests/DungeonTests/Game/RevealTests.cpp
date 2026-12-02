@@ -2,6 +2,7 @@
 // and revealed squares stay revealed.
 
 #include "Support/FloorChecks.h"
+#include "Support/Stairs.h"
 #include "Support/TestGame.h"
 
 #include <gtest/gtest.h>
@@ -179,6 +180,25 @@ TEST(Reveal, RevealedSquaresStayRevealedAsThePlayerWalksOn)
         // At the stair, far from the start: the starting square is still revealed, and the walk revealed more.
         EXPECT_TRUE(previous.revealed.isRevealed(makeGame(seed).snapshot().playerPosition));
         EXPECT_GT(revealedCount(previous), revealedCount(makeGame(seed).snapshot()));
+    }
+}
+
+TEST(Reveal, DescendingLeavesTheNewFloorHiddenApartFromTheArrivalRoom)
+{
+    for (std::uint64_t seed = 0; seed < 3; ++seed) {
+        Game game = makeGame(seed);
+        const Snapshot arrived = descendOnce(game);
+        ASSERT_EQ(arrived.stats.depth, 2);
+        const Floor& floor = arrived.floor;
+        const Region* room = floor.regionAt(arrived.playerPosition);
+        ASSERT_NE(room, nullptr);
+
+        for (int y = 0; y < floor.height(); ++y) {
+            for (int x = 0; x < floor.width(); ++x) {
+                EXPECT_EQ(arrived.revealed.isRevealed({x, y}), inRoomOrItsWalls(floor, *room, {x, y}))
+                    << "seed " << seed << " square " << x << "," << y;
+            }
+        }
     }
 }
 
