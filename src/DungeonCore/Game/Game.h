@@ -6,6 +6,8 @@
 #include "Entities/PlayerCharacter.h"
 #include "Data/ContentSet.h"
 #include "Entities/Monster.h"
+#include "Items/Inventory.h"
+#include "Items/Item.h"
 #include "Game/Command.h"
 #include "Game/GameMode.h"
 #include "Game/MessageLog.h"
@@ -17,6 +19,7 @@
 #include "World/Position.h"
 #include "World/RevealMap.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -58,6 +61,19 @@ public:
     // Floors get their monsters automatically; this is for staging exact scenarios in tests.
     int placeMonster(std::string_view definitionId, Position position);
 
+    // Puts `quantity` of item `itemId` (from items.json) on `position` of the current floor (any
+    // walkable square; several things may share one). Returns its id (as in FloorItemView).
+    // Throws std::invalid_argument for an unknown id, a square that isn't walkable, a quantity
+    // below 1, or more than 1 of an item that doesn't stack. For staging tests; floors get their
+    // items from monster drops.
+    int placeItem(std::string_view itemId, Position position, int quantity = 1);
+    // Puts a pile of `amount` gold on `position`, as placeItem. Returns its id.
+    int placeGold(Position position, int amount);
+    // Puts `quantity` of item `itemId` straight into the inventory (starting gear, merchant
+    // purchases, test staging). Returns false, adding nothing, when it needs a slot and the
+    // inventory is full. Throws as placeItem for a bad id or quantity.
+    bool giveItem(std::string_view itemId, int quantity = 1);
+
     // How far the player reveals outside rooms. Starts at Settings::revealRadius; a character trait
     // overrides it (Elf Keen Senses: 5) through setPlayerRevealRadius, which takes effect from the
     // player's next step and lasts across floors.
@@ -76,6 +92,9 @@ private:
     void handle(const DescendCommand& command);
     void handle(const AttackCommand& command);
     void handle(const EndTurnCommand& command);
+    void handle(const PickUpCommand& command);
+    void handle(const UseItemCommand& command);
+    void handle(const DropItemCommand& command);
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -113,6 +132,17 @@ private:
     // (corridors, caves), every square within the player's reveal radius.
     void revealAroundPlayer();
     void stepPlayer(Direction direction, bool reportBump);
+    // Items (Items/): the orchestration is in GameItems.cpp.
+    // Picks up everything on the player's square; `reportNothing` logs when there is nothing.
+    void pickUpHere(bool reportNothing);
+    // A dead monster's drop (from its loot table) lands on its square.
+    void dropLoot(const Monster& monster);
+    // The item `itemId` names, after checking `quantity` suits it (throws std::invalid_argument).
+    std::size_t itemDefinitionFor(std::string_view itemId, int quantity) const;
+    // Puts `item` (or, with gold > 0, a pile of that much gold) on `position`; returns its id.
+    int addFloorItem(Position position, const Item& item, int gold = 0);
+    std::vector<FloorItemView> floorItemViews() const;
+    std::vector<InventorySlotView> inventoryView() const;
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
@@ -137,6 +167,9 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     std::string killer_;                 // Dead mode: who killed the player
+    Inventory inventory_;
+    std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
+    int nextFloorItemId_ = 1;
 };
 
 } // namespace dungeon

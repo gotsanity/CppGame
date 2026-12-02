@@ -87,6 +87,7 @@ void Game::enterFloor(int depth)
     revealed_ = RevealMap{floor_.width(), floor_.height()}; // a new floor starts fully hidden
     player_ = generated.start;
     depth_ = depth;
+    floorItems_.clear(); // items left on the floor go with it
     revealAroundPlayer();
     placeMonstersOnFloor(seed);
 }
@@ -247,7 +248,7 @@ Snapshot Game::snapshot() const
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
     return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
-        killer_};
+        killer_, floorItemViews(), inventoryView()};
 }
 
 void Game::handle(const MoveCommand& command)
@@ -306,6 +307,7 @@ void Game::stepPlayer(Direction direction, bool reportBump)
     }
     player_ = target;
     revealAroundPlayer();
+    pickUpHere(false);
 }
 
 } // namespace dungeon
