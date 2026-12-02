@@ -7,8 +7,12 @@
       { "item": "potion-of-greater-healing", "weight": 1 },
       { "item": "dagger", "weight": 2 },
       { "item": "shortsword", "weight": 1 },
+      { "item": "longsword", "weight": 1 },
       { "item": "leather-armour", "weight": 1 },
-      { "item": "shield", "weight": 1 }
+      { "item": "shield", "weight": 1 },
+      { "item": "cloak", "weight": 1 },
+      { "item": "amulet", "weight": 1 },
+      { "item": "ring", "weight": 1 }
     ]
   },
   "monsters": {
@@ -20,8 +24,19 @@
         { "item": "potion-of-healing", "weight": 4 },
         { "item": "dagger", "weight": 2 },
         { "item": "shortsword", "weight": 2 },
-        { "item": "shield", "weight": 1 }
+        { "item": "shield", "weight": 1 },
+        { "item": "ring", "weight": 1 }
       ]
     }
+  },
+  "magic": {
+    "valuePerEnhancement": 250,
+    "bands": [
+      { "minDepth": 1, "chancePercent": 10, "enhancementWeights": [3, 1], "propertyCountWeights": [1, 3] },
+      { "minDepth": 3, "chancePercent": 20, "enhancementWeights": [3, 3, 1], "propertyCountWeights": [1, 4, 1] },
+      { "minDepth": 6, "chancePercent": 30, "enhancementWeights": [2, 4, 2, 1], "propertyCountWeights": [1, 4, 2] },
+      { "minDepth": 10, "chancePercent": 45, "enhancementWeights": [1, 3, 3, 2], "propertyCountWeights": [1, 3, 3, 1] },
+      { "minDepth": 15, "chancePercent": 60, "enhancementWeights": [1, 2, 3, 3], "propertyCountWeights": [0, 2, 3, 2] }
+    ]
   }
 }

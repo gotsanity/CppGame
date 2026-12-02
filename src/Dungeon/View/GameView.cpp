@@ -107,6 +107,13 @@ void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const
         frame.text(area.left + 1 + static_cast<int>(i % 4) * 22, area.top + equippedTop + static_cast<int>(i / 4),
             line.substr(0, 21), console::colour::grey);
     }
+    // The selected item's magic, in full (no identification: it is all known).
+    if (screen.cursor >= 0 && screen.cursor < static_cast<int>(snapshot.inventory.size())) {
+        const std::string& description = snapshot.inventory[static_cast<std::size_t>(screen.cursor)].description;
+        if (!description.empty()) {
+            textIn(frame, area, area.height - 3, description, console::colour::cyan);
+        }
+    }
     textIn(frame, area, area.height - 1,
         "W/S: select  E: use/equip  R: equip off hand  X: drop  1-7: unequip  I/Esc: close", console::colour::darkGrey);
 }
@@ -141,6 +148,14 @@ void drawShop(console::ScreenBuffer& frame, const Snapshot& snapshot, const Shop
     for (std::size_t i = 0; i < lines.size(); ++i) {
         const bool selected = static_cast<int>(i) == screen.cursor;
         textIn(frame, area, 3 + static_cast<int>(i), lines[i], selected ? console::colour::highlight : console::colour::white);
+    }
+    // The selected item's magic, in full.
+    const std::size_t cursor = static_cast<std::size_t>(screen.cursor < 0 ? 0 : screen.cursor);
+    const std::string description = screen.selling
+        ? (cursor < snapshot.inventory.size() ? snapshot.inventory[cursor].description : std::string{})
+        : (cursor < shop.offers.size() ? shop.offers[cursor].description : std::string{});
+    if (!description.empty()) {
+        textIn(frame, area, area.height - 3, description, console::colour::cyan);
     }
     textIn(frame, area, area.height - 1,
         std::string{"W/S: select  A/D: "} + (screen.selling ? "buy list" : "sell list") + "  E: "

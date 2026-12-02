@@ -6,6 +6,7 @@
 #include "Data/MonsterDefinition.h"
 #include "Items/ItemDefinition.h"
 #include "Items/LootTable.h"
+#include "Items/MagicProperty.h"
 #include "Items/Merchant.h"
 
 #include <cstddef>
@@ -33,8 +34,19 @@ std::size_t itemIndex(const JsonFields& fields, std::string_view key, const std:
 //   <table> = { "gold"?: "2d6", "itemChancePercent"?: 0-100,
 //               "items"?: [ { "item": "<item id>", "weight"?: 1, "quantity"?: 1 }, ... ] }
 // Item ids must be in `items`, monster ids in `monsters`.
+// Optional "magic": { "valuePerEnhancement"?: 0, "bands": [ { "minDepth": 1, "chancePercent": 0-100,
+//   "enhancementWeights"?: [w+0, w+1, w+2, w+3], "propertyCountWeights"?: [w0, w1, ...] }, ... ] }
+// (Items/MagicItems.h). At most four enhancement weights: +3 is the cap.
 LootTables parseLoot(
     const JsonFields& fields, const std::vector<ItemDefinition>& items, const std::vector<MonsterDefinition>& monsters);
+
+// properties.json: { "properties": [ { "id", "name", "kinds": ["weapon", "armour", "shield", "cloak",
+//                                       "amulet", "ring"], "minDepth"?: 1, "weight"?: 1, "value"?: 0,
+//                                       "effect": { "onHitDamage"?: { "dice": "1d6", "type": "fire" },
+//                                                   "lifeStealPercent"?: 50, "speedBonus"?: 10,
+//                                                   "armourClassBonus"?: 1, "resistances"?: ["fire"] } }, ... ] }
+// The effect needs at least one field; onHitDamage and lifeStealPercent only work on weapons.
+std::vector<PropertyDefinition> parseProperties(const JsonFields& fields);
 
 // merchant.json: { "stockSize": 4,
 //                  "wares": [ { "item": "<item id>", "weight"?: 1, "quantity"?: 1, "minDepth"?: 1 }, ... ] }

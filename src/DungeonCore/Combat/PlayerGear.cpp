@@ -23,9 +23,51 @@ bool isLightMeleeWeapon(const ItemDefinition* item)
     return item != nullptr && item->weapon && item->weapon->light && !item->weapon->ranged;
 }
 
+// The +N on what is in `slot` (0 when it is empty).
+int enhancementIn(const PlayerCharacter& character, EquipmentSlot slot)
+{
+    const std::optional<Item>& item = character.equipment.in(slot);
+    return item ? item->enhancement : 0;
+}
+
+// Calls `use` with the effect of every magic property on every equipped item.
+template <typename Use>
+void forEachEquippedEffect(
+    const PlayerCharacter& character, const std::vector<PropertyDefinition>& properties, Use use)
+{
+    for (const std::optional<Item>& item : character.equipment.slots) {
+        if (!item) {
+            continue;
+        }
+        for (const std::size_t property : item->properties) {
+            if (property < properties.size()) {
+                use(properties[property].effect);
+            }
+        }
+    }
+}
+
 } // namespace
 
-int playerArmourClass(const PlayerCharacter& character, const std::vector<ItemDefinition>& items)
+int playerSpeed(const PlayerCharacter& character, const std::vector<PropertyDefinition>& properties)
+{
+    int speed = character.speed;
+    forEachEquippedEffect(character, properties, [&](const PropertyEffect& effect) { speed += effect.speedBonus; });
+    return speed;
+}
+
+std::vector<DamageType> playerResistances(
+    const PlayerCharacter& character, const std::vector<PropertyDefinition>& properties)
+{
+    std::vector<DamageType> resistances = character.trait.resistances;
+    forEachEquippedEffect(character, properties, [&](const PropertyEffect& effect) {
+        resistances.insert(resistances.end(), effect.resistances.begin(), effect.resistances.end());
+    });
+    return resistances;
+}
+
+int playerArmourClass(const PlayerCharacter& character, const std::vector<ItemDefinition>& items,
+    const std::vector<PropertyDefinition>& properties)
 {
     const int dexterity = abilityModifier(character.abilities, Ability::Dexterity);
     int armourClass = character.unarmouredArmourClass + dexterity;
@@ -39,16 +81,19 @@ int playerArmourClass(const PlayerCharacter& character, const std::vector<ItemDe
         case ArmourCategory::Heavy: armourClass = stats.armourClass; break;
         case ArmourCategory::Shield: break;
         }
+        armourClass += enhancementIn(character, EquipmentSlot::Armour);
     }
     if (const ItemDefinition* shield = equipped(character, items, EquipmentSlot::OffHand);
         shield && shield->armour && shield->armour->category == ArmourCategory::Shield) {
-        armourClass += shield->armour->armourClass;
+        armourClass += shield->armour->armourClass + enhancementIn(character, EquipmentSlot::OffHand);
     }
+    forEachEquippedEffect(
+        character, properties, [&](const PropertyEffect& effect) { armourClass += effect.armourClassBonus; });
     return armourClass;
 }
 
-PlayerWeaponAttack playerWeaponAttack(
-    const PlayerCharacter& character, const std::vector<ItemDefinition>& items, Hand hand)
+PlayerWeaponAttack playerWeaponAttack(const PlayerCharacter& character, const std::vector<ItemDefinition>& items,
+    Hand hand, const std::vector<PropertyDefinition>& properties)
 {
     const AbilityScores& scores = character.abilities;
     const ItemDefinition* weapon =
@@ -83,10 +128,26 @@ PlayerWeaponAttack playerWeaponAttack(
         }
         attack.profile.disadvantage = stats.heavy && character.small;
     }
-    attack.profile.attackBonus = modifier + character.proficiencyBonus;
+    // A magic weapon: its +N to hit and damage, and the properties that act on a hit.
+    int enhancement = 0;
+    if (weapon != nullptr && weapon->weapon) {
+        const Item& item = *character.equipment.in(hand == Hand::Main ? EquipmentSlot::MainHand : EquipmentSlot::OffHand);
+        enhancement = item.enhancement;
+        for (const std::size_t index : item.properties) {
+            if (index >= properties.size()) {
+                continue;
+            }
+            const PropertyDefinition& property = properties[index];
+            if (property.effect.onHitDamage) {
+                attack.onHitDamage.push_back({property.name, *property.effect.onHitDamage});
+            }
+            attack.lifeStealPercent += property.effect.lifeStealPercent;
+        }
+    }
+    attack.profile.attackBonus = modifier + character.proficiencyBonus + enhancement;
     attack.profile.rerollNaturalOnes = character.trait.rerollNaturalOnes; // Halfling Lucky
     // Two-weapon fighting: the off hand adds no positive modifier to damage (a negative one counts).
-    damage.modifier += hand == Hand::Off ? std::min(modifier, 0) : modifier;
+    damage.modifier += (hand == Hand::Off ? std::min(modifier, 0) : modifier) + enhancement;
     attack.profile.damage = damage;
     return attack;
 }

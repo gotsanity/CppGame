@@ -7,6 +7,7 @@
 #include "Game/Settings.h"
 #include "Items/ItemDefinition.h"
 #include "Items/LootTable.h"
+#include "Items/MagicProperty.h"
 #include "Items/Merchant.h"
 
 #include <vector>
@@ -27,6 +28,7 @@ struct ContentSet {
     std::vector<ClassDefinition> classes; // from classes.json (optional file)
     std::vector<RaceDefinition> races;    // from races.json (optional file)
     std::vector<ItemDefinition> items; // from items.json (optional file)
+    std::vector<PropertyDefinition> properties; // from properties.json (optional file; magic item properties)
     LootTables loot; // from loot.json (optional file; without it monsters drop nothing)
     LevellingTable levelling; // from levelling.json (optional file; without it nobody levels up)
     MerchantWares merchant; // from merchant.json (optional file; without it the merchant sells nothing)

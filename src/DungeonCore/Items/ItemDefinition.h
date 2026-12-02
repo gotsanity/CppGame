@@ -76,7 +76,8 @@ struct ArmourStats {
 // it by index into ContentSet::items.
 //
 // Equipment stats are optional sub-structs parsed from optional JSON sections ("weapon",
-// "armour"). Magic properties (#21) add more the same way, or go on the Item instance.
+// "armour"). Magic (a +N and properties) is rolled per instance and lives on the Item
+// (Items/Item.h, Items/MagicItems.h); property definitions are in properties.json.
 struct ItemDefinition {
     std::string id;   // unique key, e.g. "potion-of-healing"
     std::string name; // shown in the inventory and the log, e.g. "Potion of Healing"

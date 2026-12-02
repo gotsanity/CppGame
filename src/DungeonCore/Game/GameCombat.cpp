@@ -100,7 +100,7 @@ InitiativeEntry Game::rollInitiativeFor(int combatant)
 TurnBudget Game::turnBudgetFor(int combatant) const
 {
     if (combatant == playerCombatant) {
-        return TurnBudget::forSpeed(character_.speed);
+        return TurnBudget::forSpeed(playerSpeed(character_, content_.properties));
     }
     const auto found = std::find_if(
         monsters_.begin(), monsters_.end(), [&](const Monster& monster) { return monster.id == combatant; });
@@ -233,10 +233,14 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     if (!result.hit) {
         return;
     }
-    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, character_.trait.resistances);
+    const std::vector<DamageType> resistances = playerResistances(character_, content_.properties);
+    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, resistances);
     if (taken.resisted) {
-        log_.add(character_.trait.name + ": you resist the " + std::string{toString(*attack->damageType)}
-            + " damage (" + std::to_string(result.damage) + " halved to " + std::to_string(taken.damage) + ").");
+        const std::vector<DamageType>& racial = character_.trait.resistances;
+        const bool fromTrait = std::find(racial.begin(), racial.end(), *attack->damageType) != racial.end();
+        log_.add((fromTrait ? character_.trait.name + ": you" : std::string{"You"}) + " resist the "
+            + std::string{toString(*attack->damageType)} + " damage (" + std::to_string(result.damage)
+            + " halved to " + std::to_string(taken.damage) + ").");
     }
     character_.hitPoints = std::max(0, character_.hitPoints - taken.damage);
     if (character_.hitPoints == 0) {
@@ -250,7 +254,7 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
 
 void Game::playerAttack(Monster& target, Hand hand)
 {
-    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand);
+    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand, content_.properties);
     int ammoSlot = -1;
     if (attack.ammoItem) {
         const std::span<const Item> carried = inventory_.slots();
@@ -288,10 +292,31 @@ void Game::playerAttack(Monster& target, Hand hand)
         opening = "You attack the " + definition.name + " with your off-hand " + attack.weaponName;
     }
     log_.add(describeAttack(opening, result));
+    // Magic weapon properties on a hit: extra damage dice (doubled on a critical), then Vampiric.
+    int damage = result.damage;
+    if (result.hit) {
+        for (const PlayerWeaponAttack::OnHit& extra : attack.onHitDamage) {
+            const DiceRoll extraRoll = roll(extra.damage.dice, *random_, result.critical);
+            const int extraDamage = std::max(0, extraRoll.total);
+            damage += extraDamage;
+            log_.add(extra.property + ": +" + std::to_string(extraDamage) + " "
+                + std::string{toString(extra.damage.type)} + " damage (" + toString(extra.damage.dice)
+                + (result.critical ? " doubled" : "") + ": " + describe(extraRoll) + ").");
+        }
+        if (attack.lifeStealPercent > 0) {
+            const int dealt = std::min(damage, target.hitPoints);
+            const int healed = std::min(dealt * attack.lifeStealPercent / 100, character_.maxHitPoints - character_.hitPoints);
+            if (healed > 0) {
+                character_.hitPoints += healed;
+                log_.add("Your weapon drinks the " + definition.name + "'s life: you regain " + std::to_string(healed)
+                    + " hit points.");
+            }
+        }
+    }
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight, maybe surprised.
         checkSurprise(target);
-        if (result.damage < target.hitPoints) {
+        if (damage < target.hitPoints) {
             encounter_->join(rollInitiativeFor(target.id));
         }
     }
@@ -301,7 +326,7 @@ void Game::playerAttack(Monster& target, Hand hand)
     if (!result.hit) {
         return;
     }
-    target.hitPoints -= result.damage;
+    target.hitPoints -= damage;
     if (target.hitPoints > 0) {
         return;
     }
