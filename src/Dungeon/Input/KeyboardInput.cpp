@@ -11,9 +11,21 @@ bool isDown(int virtualKey)
     return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
 }
 
+bool isDiagonal(Direction direction)
+{
+    const Position offset = offsetOf(direction);
+    return offset.x != 0 && offset.y != 0;
+}
+
 } // namespace
 
-std::vector<Command> KeyboardInput::poll()
+KeyboardInput::KeyboardInput(std::chrono::milliseconds chordWindow)
+    : chordWindow_{chordWindow}
+{
+    sent_.emplace(std::nullopt); // nothing held at start
+}
+
+std::vector<Command> KeyboardInput::poll(Clock::time_point now)
 {
     std::vector<Command> commands;
 
@@ -21,15 +33,64 @@ std::vector<Command> KeyboardInput::poll()
         quit_ = true;
     }
 
-    for (Key& key : keys_) {
+    const bool pauseDown = isDown(pause_.virtualKey);
+    if (pauseDown && !pause_.down) {
+        commands.emplace_back(PauseCommand{});
+        // The facade drops the held move on pause; re-send whatever is held next time it settles.
+        sent_.reset();
+        settlingSince_ = now - chordWindow_;
+    }
+    pause_.down = pauseDown;
+
+    bool changed = false;
+    for (Key& key : wasd_) {
         const bool down = isDown(key.virtualKey);
-        if (down && !key.wasDown) {
-            commands.emplace_back(MoveCommand{key.direction});
+        changed = changed || down != key.down;
+        key.down = down;
+    }
+    if (changed) {
+        settlingSince_ = now;
+    }
+
+    if (settlingSince_) {
+        // A chord is complete as soon as it forms; anything else waits out the window, so a
+        // second key (or a staggered release of a chord) still has time to arrive.
+        const std::optional<Direction> direction = heldDirection();
+        const bool settled = (direction && isDiagonal(*direction)) || now - *settlingSince_ >= chordWindow_;
+        if (settled) {
+            emitIfChanged(direction, commands);
+            settlingSince_.reset();
         }
-        key.wasDown = down;
     }
 
     return commands;
+}
+
+std::optional<Direction> KeyboardInput::heldDirection() const
+{
+    const int dy = (wasd_[2].down ? 1 : 0) - (wasd_[0].down ? 1 : 0);
+    const int dx = (wasd_[3].down ? 1 : 0) - (wasd_[1].down ? 1 : 0);
+    for (Direction direction : {Direction::North, Direction::NorthEast, Direction::East, Direction::SouthEast,
+             Direction::South, Direction::SouthWest, Direction::West, Direction::NorthWest}) {
+        if (offsetOf(direction) == Position{dx, dy}) {
+            return direction;
+        }
+    }
+    return std::nullopt;
+}
+
+void KeyboardInput::emitIfChanged(std::optional<Direction> direction, std::vector<Command>& commands)
+{
+    if (sent_ && *sent_ == direction) {
+        return;
+    }
+    if (direction) {
+        commands.emplace_back(MoveCommand{*direction});
+    }
+    else {
+        commands.emplace_back(StopMovingCommand{});
+    }
+    sent_.emplace(direction);
 }
 
 } // namespace dungeon::input

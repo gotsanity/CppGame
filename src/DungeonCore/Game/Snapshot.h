@@ -13,6 +13,7 @@ struct Snapshot {
     Floor floor;
     Position playerPosition;
     std::uint64_t tick = 0;
+    bool paused = false;
 };
 
 } // namespace dungeon

@@ -9,9 +9,9 @@
 namespace dungeon::test {
 
 // Builds a Game the way every facade test should: from a fixed seed through the injected random source.
-inline Game makeGame(std::uint64_t seed = 42)
+inline Game makeGame(std::uint64_t seed = 42, Settings settings = {})
 {
-    return Game{std::make_unique<SeededRandom>(seed)};
+    return Game{std::make_unique<SeededRandom>(seed), settings};
 }
 
 // Sends the same move `times` times.

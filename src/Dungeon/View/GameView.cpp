@@ -51,7 +51,7 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
     frame.clear();
     drawMap(frame, snapshot);
     drawLog(frame, messages);
-    frame.text(1, frame.height() - logLines - 1, "WASD: move   Esc: quit", console::colour::darkGrey);
+    frame.text(1, frame.height() - logLines - 1, snapshot.paused ? "PAUSED - P: resume   Esc: quit" : "WASD: move (two keys: diagonal)   P: pause   Esc: quit", console::colour::darkGrey);
 }
 
 } // namespace dungeon::view
