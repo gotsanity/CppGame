@@ -4,6 +4,7 @@
       "id": "rat", "name": "Giant Rat", "glyph": "r",
       "stats": { "hitPoints": 7, "armourClass": 12, "speed": 30,
                  "abilities": { "str": 7, "dex": 15, "con": 11, "int": 2, "wis": 10, "cha": 4 } },
+      "attack": { "name": "Bite", "toHit": 4, "damage": "1d4+2" },
       "detectionRadius": 5,
       "wanderIntervalMs": { "min": 400, "max": 700 }
     },
@@ -11,18 +12,21 @@
       "id": "kobold", "name": "Kobold", "glyph": "k",
       "stats": { "hitPoints": 5, "armourClass": 12, "speed": 30,
                  "abilities": { "str": 7, "dex": 15, "con": 9, "int": 8, "wis": 7, "cha": 8 } },
+      "attack": { "name": "Dagger", "toHit": 4, "damage": "1d4+2" },
       "detectionRadius": 6
     },
     {
       "id": "goblin", "name": "Goblin", "glyph": "g",
       "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
                  "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
+      "attack": { "name": "Scimitar", "toHit": 4, "damage": "1d6+2" },
       "detectionRadius": 6
     },
     {
       "id": "skeleton", "name": "Skeleton", "glyph": "s",
       "stats": { "hitPoints": 13, "armourClass": 13, "speed": 30,
                  "abilities": { "str": 10, "dex": 14, "con": 15, "int": 6, "wis": 8, "cha": 5 } },
+      "attack": { "name": "Shortsword", "toHit": 4, "damage": "1d6+2" },
       "detectionRadius": 5,
       "wanderIntervalMs": { "min": 700, "max": 1000 }
     }

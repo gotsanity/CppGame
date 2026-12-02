@@ -200,6 +200,11 @@ MonsterDefinition parseMonster(const JsonFields& fields, const Settings& setting
     monster.stats.speed = stats.requiredPositiveInt("speed");
     monster.stats.abilities = parseAbilities(stats.requiredObject("abilities"));
 
+    const JsonFields attack = fields.requiredObject("attack");
+    monster.attack.name = attack.requiredString("name");
+    monster.attack.toHit = attack.requiredInt("toHit");
+    monster.attack.damage = attack.requiredDice("damage");
+
     monster.detectionRadius = fields.requiredInt("detectionRadius");
     if (monster.detectionRadius < 0) {
         fields.fail("detectionRadius", "must not be negative, got " + std::to_string(monster.detectionRadius));

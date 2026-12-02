@@ -3,6 +3,7 @@
 // Staging a hand-drawn floor with monsters on it, for facade tests that need exact geometry
 // ("a monster behind a wall" vs "a monster in line of sight").
 
+#include "Core/ScriptedRandom.h"
 #include "Core/SeededRandom.h"
 #include "Data/ContentLoader.h"
 #include "Game/Game.h"
@@ -102,16 +103,43 @@ inline std::string stagedConfigJson(int monstersPerFloor = 0)
         "monstersPerFloor": )" + std::to_string(monstersPerFloor) + "}";
 }
 
+// A monster definition for monsters.json, with every field a test might want to pin.
+// The defaults are a goblin-ish sentry: 7 HP, AC 12, DEX 10, speed 30, +4 to hit for 1d6+2,
+// and a one-hour wander timer (it never wanders during a test).
+struct StagedMonster {
+    std::string id;
+    char glyph = '?';
+    int detectionRadius = 6;
+    int wanderMs = 3'600'000;
+    int hitPoints = 7;
+    int armourClass = 12;
+    int speed = 30;
+    int dexterity = 10;
+    int toHit = 4;
+    std::string damage = "1d6+2";
+
+    std::string json() const
+    {
+        const std::string interval = std::to_string(wanderMs);
+        return R"({ "id": ")" + id + R"(", "name": ")" + id + R"(", "glyph": ")" + std::string(1, glyph) + R"(",
+            "stats": { "hitPoints": )" + std::to_string(hitPoints) + R"(, "armourClass": )"
+            + std::to_string(armourClass) + R"(, "speed": )" + std::to_string(speed) + R"(,
+                "abilities": { "str": 10, "dex": )" + std::to_string(dexterity)
+            + R"(, "con": 10, "int": 10, "wis": 10, "cha": 10 } },
+            "attack": { "name": "Claw", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage + R"(" },
+            "detectionRadius": )" + std::to_string(detectionRadius) + R"(,
+            "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( } })";
+    }
+};
+
 // A monster definition for monsters.json with the given id, glyph, detection radius and
 // wander interval (min == max, so its timing is exact).
 inline std::string stagedMonsterJson(const std::string& id, char glyph, int detectionRadius, int wanderMs)
 {
-    const std::string interval = std::to_string(wanderMs);
-    return R"({ "id": ")" + id + R"(", "name": ")" + id + R"(", "glyph": ")" + std::string(1, glyph) + R"(",
-        "stats": { "hitPoints": 7, "armourClass": 12, "speed": 30,
-                   "abilities": { "str": 10, "dex": 10, "con": 10, "int": 10, "wis": 10, "cha": 10 } },
-        "detectionRadius": )" + std::to_string(detectionRadius) + R"(,
-        "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( } })";
+    StagedMonster monster{id, glyph};
+    monster.detectionRadius = detectionRadius;
+    monster.wanderMs = wanderMs;
+    return monster.json();
 }
 
 // A monster that never wanders during a test (a one-hour timer): a sentry.
@@ -126,11 +154,12 @@ struct StagedOptions {
     std::uint64_t seed = 42;
 };
 
-// Builds a seeded Game on the staged map (every floor, at every depth, is this map), with
-// `monsterDefinitions` (comma-separated JSON objects) as monsters.json. Every map character that
-// is some definition's glyph gets that monster placed on it through Game::placeMonster.
-inline Game makeStagedGame(const std::vector<std::string>& rows, const std::string& monsterDefinitions,
-    StagedOptions options = {})
+// Builds a Game drawing from `random` on the staged map (every floor, at every depth, is this
+// map), with `monsterDefinitions` (comma-separated JSON objects) as monsters.json. Every map
+// character that is some definition's glyph gets that monster placed on it through
+// Game::placeMonster.
+inline Game makeStagedGameWith(std::unique_ptr<RandomSource> random, const std::vector<std::string>& rows,
+    const std::string& monsterDefinitions, const StagedOptions& options = {})
 {
     ContentSet content = loadContent(ContentFiles{
         {"config.json", stagedConfigJson(options.monstersPerFloor)},
@@ -141,8 +170,7 @@ inline Game makeStagedGame(const std::vector<std::string>& rows, const std::stri
         glyphs.emplace_back(definition.id, definition.glyph);
     }
 
-    Game game{std::make_unique<SeededRandom>(options.seed), std::move(content),
-        std::make_unique<StagedFloorGenerator>(rows, options.layout)};
+    Game game{std::move(random), std::move(content), std::make_unique<StagedFloorGenerator>(rows, options.layout)};
     for (std::size_t y = 0; y < rows.size(); ++y) {
         for (std::size_t x = 0; x < rows[y].size(); ++x) {
             for (const auto& [id, glyph] : glyphs) {
@@ -153,6 +181,28 @@ inline Game makeStagedGame(const std::vector<std::string>& rows, const std::stri
         }
     }
     return game;
+}
+
+// As makeStagedGameWith, drawing from a SeededRandom with options.seed.
+inline Game makeStagedGame(const std::vector<std::string>& rows, const std::string& monsterDefinitions,
+    StagedOptions options = {})
+{
+    return makeStagedGameWith(std::make_unique<SeededRandom>(options.seed), rows, monsterDefinitions, options);
+}
+
+// A staged game whose dice the test controls: force rolls through `dice` (the game owns it).
+// Draws nobody forced come from a SeededRandom with options.seed.
+struct StagedFight {
+    Game game;
+    ScriptedRandom& dice;
+};
+
+inline StagedFight makeStagedFight(const std::vector<std::string>& rows, const std::string& monsterDefinitions,
+    StagedOptions options = {})
+{
+    auto random = std::make_unique<ScriptedRandom>(options.seed);
+    ScriptedRandom& dice = *random;
+    return StagedFight{makeStagedGameWith(std::move(random), rows, monsterDefinitions, options), dice};
 }
 
 } // namespace dungeon::test

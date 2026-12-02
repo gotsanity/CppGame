@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <stdexcept>
 #include <utility>
 
 namespace dungeon {
@@ -117,6 +118,20 @@ char JsonFields::requiredChar(std::string_view key) const
         fail(key, "expected one character (printable ASCII), got \"" + text + "\"");
     }
     return text[0];
+}
+
+DiceExpression JsonFields::requiredDice(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_string()) {
+        fail(key, "expected dice notation (a string such as \"1d6+2\"), got " + describeType(value));
+    }
+    try {
+        return parseDice(value.get<std::string>());
+    }
+    catch (const std::invalid_argument& error) {
+        fail(key, error.what());
+    }
 }
 
 std::vector<JsonFields> JsonFields::requiredObjectArray(std::string_view key) const
