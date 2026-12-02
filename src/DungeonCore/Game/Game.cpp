@@ -33,10 +33,10 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
     , content_{std::move(content)}
     , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
     , floor_{1, 1}
+    , revealed_{1, 1}
+    , revealRadius_{content_.settings.revealRadius}
 {
-    GeneratedFloor first = generator_->generate(drawFloorSeed(*random_), firstDepth, settings().floor);
-    floor_ = std::move(first.floor);
-    player_ = first.start;
+    enterFloor(generator_->generate(drawFloorSeed(*random_), firstDepth, settings().floor));
     log_.add("You enter the dungeon.");
 }
 
@@ -65,9 +65,47 @@ void Game::advanceOneTick()
     }
 }
 
+void Game::setPlayerRevealRadius(int radius)
+{
+    assert(radius > 0);
+    revealRadius_ = radius;
+}
+
+void Game::enterFloor(GeneratedFloor generated)
+{
+    floor_ = std::move(generated.floor);
+    revealed_ = RevealMap{floor_.width(), floor_.height()};
+    player_ = generated.start;
+    revealAroundPlayer();
+}
+
+void Game::revealAroundPlayer()
+{
+    const Region* region = floor_.regionAt(player_);
+    if (region != nullptr && region->kind == RegionKind::Room) {
+        // A room's tiles exclude its walls, so reveal every square touching the room as well.
+        for (const Position tile : region->tiles) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    revealed_.reveal({tile.x + dx, tile.y + dy});
+                }
+            }
+        }
+        return;
+    }
+    const int radius = revealRadius_;
+    for (int dy = -radius; dy <= radius; ++dy) {
+        for (int dx = -radius; dx <= radius; ++dx) {
+            if (dx * dx + dy * dy <= radius * radius) {
+                revealed_.reveal({player_.x + dx, player_.y + dy});
+            }
+        }
+    }
+}
+
 Snapshot Game::snapshot() const
 {
-    return Snapshot{floor_, player_, tick_, stats_, paused_};
+    return Snapshot{floor_, revealed_, player_, tick_, stats_, paused_};
 }
 
 void Game::handle(const MoveCommand& command)
@@ -101,6 +139,7 @@ void Game::stepPlayer(Direction direction, bool reportBump)
         return;
     }
     player_ = target;
+    revealAroundPlayer();
 }
 
 } // namespace dungeon
