@@ -130,7 +130,8 @@ TEST(Turns, EndingYourTurnLetsTheMonstersActThenANewRoundGivesYouEverythingBack)
     EXPECT_EQ(fight.game.snapshot().monsters.at(0).position, (Position{10, 1}));
 }
 
-TEST(Turns, CombatCommandsDoNothingWhileExploring)
+// (Attacking while exploring starts combat instead: see SurpriseTests.cpp.)
+TEST(Turns, EndingATurnDoesNothingWhileExploring)
 {
     StagedFight fight = makeStagedFight({
         "##########",
@@ -140,7 +141,6 @@ TEST(Turns, CombatCommandsDoNothingWhileExploring)
     }, StagedMonster{"goblin", 'g'}.json());
     const std::size_t linesBefore = fight.game.messages().size();
 
-    fight.game.submit(AttackCommand{});
     fight.game.submit(EndTurnCommand{});
 
     EXPECT_EQ(fight.game.snapshot().mode, GameMode::Exploration);

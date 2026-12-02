@@ -194,6 +194,9 @@ void Game::advanceOneTick()
     if (heldMove_ && --ticksUntilNextStep_ <= 0) {
         stepPlayer(*heldMove_, false);
         ticksUntilNextStep_ = settings().ticksFor(settings().moveIntervalMs);
+        if (mode_ != GameMode::Exploration) {
+            return; // the step attacked a monster: real time stops with the fight
+        }
     }
     wanderMonsters();
     checkDetection();
@@ -309,8 +312,9 @@ void Game::stepPlayer(Direction direction, bool reportBump)
         }
         return;
     }
-    if (isOccupied(target)) {
-        return; // a monster is in the way (attacking it is a later ticket)
+    if (Monster* monster = monsterAt(target)) {
+        attackFromExploration(*monster); // walking into a monster attacks it, as the attack command does
+        return;
     }
     player_ = target;
     revealAroundPlayer();

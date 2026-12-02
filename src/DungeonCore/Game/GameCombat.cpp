@@ -6,6 +6,7 @@
 
 #include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
+#include "Combat/Surprise.h"
 #include "Core/Abilities.h"
 #include "World/LineOfSight.h"
 
@@ -144,7 +145,14 @@ void Game::runMonsterTurns()
 {
     while (mode_ == GameMode::Combat && encounter_->active() != playerCombatant) {
         Monster& monster = *monsterById(encounter_->active());
-        const bool escaped = takeMonsterTurn(monster);
+        bool escaped = false;
+        if (monster.surprised) {
+            monster.surprised = false;
+            log_.add("The " + definitionOf(monster).name + " is surprised and loses its turn.");
+        }
+        else {
+            escaped = takeMonsterTurn(monster);
+        }
         if (mode_ != GameMode::Combat) {
             return; // the player died
         }
@@ -241,8 +249,8 @@ void Game::playerAttack(Monster& target)
     const AttackResult result = resolveAttack(weaponAttack(character_), armourClassOf(target), *random_);
     log_.add(describeAttack("You attack the " + definition.name, result));
     if (!target.aware) {
-        // Attacking a monster wakes it; it joins the fight (surprise is a later ticket).
-        target.aware = true;
+        // Attacking a monster wakes it; it joins the fight, maybe surprised.
+        checkSurprise(target);
         if (result.damage < target.hitPoints) {
             encounter_->join(rollInitiativeFor(target.id));
         }
@@ -272,6 +280,27 @@ bool Game::endCombatIfNoHostiles()
     return true;
 }
 
+void Game::attackFromExploration(Monster& target)
+{
+    const int targetId = target.id;
+    log_.add("Combat!");
+    checkSurprise(target);
+    startCombat();
+    // Monsters ahead of the player in initiative have had their turns; now the player attacks.
+    if (Monster* stillThere = monsterById(targetId); stillThere != nullptr && isPlayersTurn()) {
+        playerAttack(*stillThere);
+    }
+}
+
+void Game::checkSurprise(Monster& target)
+{
+    target.surprised = isSurprised(SurpriseCheck{character_, definitionOf(target), target.aware});
+    target.aware = true;
+    if (target.surprised) {
+        log_.add("You catch the " + definitionOf(target).name + " by surprise!");
+    }
+}
+
 void Game::combatStep(Direction direction)
 {
     if (!isPlayersTurn()) {
@@ -297,7 +326,8 @@ void Game::combatStep(Direction direction)
 
 void Game::handle(const AttackCommand& command)
 {
-    if (paused_ || !isPlayersTurn()) {
+    const bool exploring = mode_ == GameMode::Exploration;
+    if (paused_ || !(exploring || isPlayersTurn())) {
         return;
     }
     Monster* target = nullptr;
@@ -319,6 +349,10 @@ void Game::handle(const AttackCommand& command)
             log_.add("There is nothing in reach to attack.");
             return;
         }
+    }
+    if (exploring) {
+        attackFromExploration(*target);
+        return;
     }
     playerAttack(*target);
 }
