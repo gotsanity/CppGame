@@ -7,6 +7,7 @@
 #include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
 #include "Combat/Resistance.h"
+#include "Combat/SneakAttack.h"
 #include "Combat/Surprise.h"
 #include "Core/Abilities.h"
 #include "World/LineOfSight.h"
@@ -112,6 +113,7 @@ void Game::startCombat()
     mode_ = GameMode::Combat;
     heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
     attackedThisTurn_ = false;
+    sneakAttackUsedThisTurn_ = false;
 
     // The player, then every aware monster in id order, rolls initiative.
     std::vector<InitiativeEntry> entries{rollInitiativeFor(playerCombatant)};
@@ -141,6 +143,7 @@ bool Game::isPlayersTurn() const
 void Game::endTurn()
 {
     attackedThisTurn_ = false;
+    sneakAttackUsedThisTurn_ = false;
     encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
     runMonsterTurns();
 }
@@ -276,7 +279,9 @@ void Game::playerAttack(Monster& target, Hand hand)
     }
     const MonsterDefinition& definition = definitionOf(target);
     // attack.profile carries Lucky (rerollNaturalOnes) on every hand and weapon (Combat/PlayerGear.h).
-    const AttackResult result = resolveAttack(attack.profile, armourClassOf(target), *random_);
+    AttackProfile profile = attack.profile;
+    profile.advantage = hasAdvantageAgainst(target);
+    const AttackResult result = resolveAttack(profile, armourClassOf(target), *random_);
     if (result.rerolledNaturalOne) {
         log_.add(character_.trait.name + ": you reroll a natural 1.");
     }
@@ -288,10 +293,21 @@ void Game::playerAttack(Monster& target, Hand hand)
         opening = "You attack the " + definition.name + " with your off-hand " + attack.weaponName;
     }
     log_.add(describeAttack(opening, result));
+    int damage = result.damage;
+    if (character_.hasFeature("sneak_attack") && !sneakAttackUsedThisTurn_ && qualifiesForSneakAttack(attack, result)) {
+        sneakAttackUsedThisTurn_ = true;
+        const DiceExpression dice = sneakAttackDice(character_.level);
+        const DiceRoll sneak = roll(dice, *random_, result.critical);
+        DiceExpression rolled = dice;
+        rolled.count = static_cast<int>(sneak.dice.size());
+        log_.add("Sneak Attack: +" + std::to_string(sneak.total) + " damage (" + toString(rolled) + ": "
+            + describe(sneak) + ").");
+        damage += sneak.total;
+    }
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight, maybe surprised.
         checkSurprise(target);
-        if (result.damage < target.hitPoints) {
+        if (damage < target.hitPoints) {
             encounter_->join(rollInitiativeFor(target.id));
         }
     }
@@ -301,7 +317,7 @@ void Game::playerAttack(Monster& target, Hand hand)
     if (!result.hit) {
         return;
     }
-    target.hitPoints -= result.damage;
+    target.hitPoints -= damage;
     if (target.hitPoints > 0) {
         return;
     }
@@ -312,6 +328,12 @@ void Game::playerAttack(Monster& target, Hand hand)
     const int deadId = target.id;
     std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
     endCombatIfNoHostiles();
+}
+
+bool Game::hasAdvantageAgainst(const Monster& target) const
+{
+    // 5e: attacking a creature that can't see you coming (it hasn't noticed you, or is surprised).
+    return !target.aware || target.surprised;
 }
 
 bool Game::endCombatIfNoHostiles()

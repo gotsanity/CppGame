@@ -198,6 +198,9 @@ private:
     // Has this monster had a turn in the current fight yet? (False outside a fight.)
     bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Does the player's next attack on `target` have advantage (before any disadvantage cancels
+    // it)? Yes against a monster that hasn't noticed them or is surprised, or while hidden.
+    bool hasAdvantageAgainst(const Monster& target) const;
     // Ends combat if no aware monster is left. Returns true if it did.
     bool endCombatIfNoHostiles();
     int armourClassOf(const Monster& monster) const;
@@ -261,6 +264,7 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
+    bool sneakAttackUsedThisTurn_ = false; // Sneak Attack is once per turn
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;
