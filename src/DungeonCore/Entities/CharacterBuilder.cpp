@@ -39,6 +39,12 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
 
     PlayerCharacter character;
     character.className = characterClass.name;
+    character.classId = characterClass.id;
+    for (const ClassFeature& feature : characterClass.features) {
+        if (feature.level <= startingLevel) {
+            character.features.push_back(feature);
+        }
+    }
     character.raceName = race.name;
     character.level = startingLevel;
     character.abilities = applyRacialBonuses(rolled, race);

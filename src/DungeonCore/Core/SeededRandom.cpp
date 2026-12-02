@@ -5,7 +5,8 @@
 namespace dungeon {
 
 SeededRandom::SeededRandom(std::uint64_t seed)
-    : engine_{seed}
+    : seed_{seed}
+    , engine_{seed}
 {
 }
 

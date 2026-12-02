@@ -32,6 +32,16 @@ struct PlayerStats {
     std::string traitName; // the race's trait, e.g. "Keen Senses"
     AbilityScores abilities; // racial bonuses included
     int proficiencyBonus = 2;
+    // Levelling: XP still needed for the next level (0 without levelling data), hit dice left
+    // and the most there can be (one per level), and the oldest pending ability score
+    // improvement's points (2: +2 to one ability or +1 to two; 1: +1 to one; 0: none pending)
+    // with how many improvements are waiting in all.
+    int xpToNextLevel = 0;
+    int hitDice = 1;
+    int hitDiceMax = 1;
+    int pendingAbilityPoints = 0;
+    int pendingAbilityImprovements = 0;
+    std::vector<std::string> features; // class features gained, by name
 };
 
 // A level-1 adventurer on floor 1 with every equipment slot empty.

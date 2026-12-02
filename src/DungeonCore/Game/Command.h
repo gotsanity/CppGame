@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/Abilities.h"
 #include "Items/Equipment.h"
 #include "World/Direction.h"
 
@@ -95,6 +96,15 @@ struct OffHandAttackCommand {
     std::optional<int> target;
 };
 
+// Spend the oldest pending ability score improvement (PlayerStats::pendingAbilityPoints).
+// A 2-point (5e) improvement: +2 to `first`, or +1 to `first` and +1 to `second`. A 1-point
+// improvement (past level 20): +1 to `first`, with no `second`. Refused (with a log line) if none
+// is pending or a score would pass the maximum (20). Free, at any time: it never blocks play.
+struct ImproveAbilitiesCommand {
+    Ability first = Ability::Strength;
+    std::optional<Ability> second;
+};
+
 // Merchant mode: buy one of offer `offer` (an index into Snapshot::shop->offers) for its price.
 struct BuyCommand {
     int offer = 0;
@@ -126,6 +136,7 @@ using Command = std::variant<
     UnequipCommand,
     DropEquippedCommand,
     OffHandAttackCommand,
+    ImproveAbilitiesCommand,
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand>;

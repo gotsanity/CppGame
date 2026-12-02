@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Abilities.h"
+#include "Entities/ClassFeature.h"
 
 #include <cstddef>
 #include <string>
@@ -30,6 +31,9 @@ struct ClassDefinition {
     int hitDie = 8;   // sides: level 1 HP = hitDie + CON modifier; later levels roll it
     std::vector<Ability> savingThrows; // the saves the class is proficient in
     StartingGear startingGear;
+    // Optional (classes.json "features"): what the class unlocks and at which level. Level-1
+    // features come with the new character; later ones with the level-up (Entities/Levelling.h).
+    std::vector<ClassFeature> features;
 };
 
 } // namespace dungeon

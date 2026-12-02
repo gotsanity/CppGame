@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Data/ClassDefinition.h"
+#include "Data/LevellingTable.h"
 #include "Data/MonsterDefinition.h"
 #include "Data/RaceDefinition.h"
 #include "Game/Settings.h"
@@ -27,6 +28,7 @@ struct ContentSet {
     std::vector<RaceDefinition> races;    // from races.json (optional file)
     std::vector<ItemDefinition> items; // from items.json (optional file)
     LootTables loot; // from loot.json (optional file; without it monsters drop nothing)
+    LevellingTable levelling; // from levelling.json (optional file; without it nobody levels up)
     MerchantWares merchant; // from merchant.json (optional file; without it the merchant sells nothing)
 };
 

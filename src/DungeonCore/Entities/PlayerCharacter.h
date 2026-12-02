@@ -2,10 +2,13 @@
 
 #include "Core/Abilities.h"
 #include "Core/Dice.h"
+#include "Entities/ClassFeature.h"
 #include "Entities/RacialTrait.h"
 #include "Items/Equipment.h"
 
+#include <algorithm>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace dungeon {
@@ -46,6 +49,22 @@ struct PlayerCharacter {
     int hitDie = 10; // sides of the class's hit die (levelling and short rests roll it)
     std::vector<Ability> savingThrowProficiencies;
     RacialTrait trait;
+    // Levelling (Entities/Levelling.h).
+    std::string classId; // the ClassDefinition id ("fighter"); empty for the placeholder
+    int experience = 0;  // total XP earned
+    // Hit dice: one per level (d`hitDie`); short rests spend them, long rests recover them.
+    int hitDiceSpent = 0;
+    // Ability score improvements earned but not yet chosen, oldest first: each is how many points
+    // it gives (2 for a 5e ASI: +2 to one ability or +1 to two; 1 past the table: +1 to one).
+    std::vector<int> pendingAbilityImprovements;
+    // Class features gained so far, in the order gained.
+    std::vector<ClassFeature> features;
+
+    int hitDiceAvailable() const { return std::max(0, level - hitDiceSpent); }
+    bool hasFeature(std::string_view id) const
+    {
+        return std::any_of(features.begin(), features.end(), [&](const ClassFeature& f) { return f.id == id; });
+    }
 };
 
 // A stand-in level-1 fighter for games without class data: STR 16, DEX 14, CON 14, 12 HP,

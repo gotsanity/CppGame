@@ -34,6 +34,27 @@ struct MonsterScalingSettings {
     constexpr int boostsAt(int depth) const { return std::max(0, depth - 1) / boostEveryFloors; }
 };
 
+// How a new level's hit points are found (config.json "levelling.hitPoints").
+enum class HitPointGain {
+    Average, // the fixed 5e average: hit die / 2 + 1, plus the CON modifier (the default)
+    Roll,    // roll the hit die, plus the CON modifier
+};
+
+// Levelling tuning (config.json "levelling"). The 5e tables themselves are in levelling.json
+// (Data/LevellingTable.h); these are the choices and the rewards past the table's last level.
+struct LevellingSettings {
+    HitPointGain hitPoints = HitPointGain::Average;
+    // No ability score improvement raises a score above this (5e: 20).
+    int abilityScoreMaximum = 20;
+    // Levels past the table (past 20): uncapped, with smaller fixed rewards.
+    struct PastTable {
+        int experiencePerLevel = 50000; // each level past the table costs this much more XP
+        int hitPointsPerLevel = 5;      // a flat HP gain (no hit die, no CON modifier)
+        // Every this many levels past the table, +1 to an ability of the player's choice.
+        int abilityIncreaseEveryLevels = 2;
+    } pastTable;
+};
+
 // Timing and tuning values. The defaults are the shipped tuning; data/config.json fills this
 // struct (Data/ContentLoader.cpp), so every field must keep a sensible default.
 struct Settings {
@@ -55,6 +76,9 @@ struct Settings {
     // Monster behaviour and depth scaling.
     MonsterAiSettings monsterAi;
     MonsterScalingSettings monsterScaling;
+
+    // XP and level-up tuning.
+    LevellingSettings levelling;
 
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;

@@ -306,6 +306,7 @@ void Game::playerAttack(Monster& target, Hand hand)
         return;
     }
     log_.add("The " + definition.name + " dies.");
+    gainExperience(content_.levelling.experienceFor(definition.challengeRating));
     dropLoot(target);
     encounter_->leave(target.id);
     const int deadId = target.id;

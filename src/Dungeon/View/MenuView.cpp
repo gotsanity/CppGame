@@ -70,7 +70,45 @@ void drawTitle(console::ScreenBuffer& frame, const std::optional<std::string>& s
     }
     centred(frame, middle - 2, "N   New run (random seed)", white);
     centred(frame, middle - 1, "S   New run with a seed  ", white);
-    centred(frame, middle + 1, "Esc   Quit               ", darkGrey);
+    centred(frame, middle, "G   Graveyard            ", white);
+    centred(frame, middle + 2, "Esc   Quit               ", darkGrey);
+}
+
+void drawGraveyard(console::ScreenBuffer& frame, const std::vector<RunRecord>& ranked,
+    const std::vector<std::string>& notes)
+{
+    frame.clear();
+    frame.text(4, 1, "THE GRAVEYARD", yellow);
+    frame.text(22, 1, "deepest floor, then level, then gold", darkGrey);
+
+    constexpr int top = 3;
+    frame.text(4, top,
+        column("#", 5) + column("Floor", 7) + column("Level", 7) + column("Gold", 8) + column("Class", 10)
+            + column("Race", 10) + column("Killed by", 22) + "Seed",
+        darkGrey);
+    // Leave room for the notes and the key hint at the foot of the screen.
+    const int maxRows = layout::screen.height - top - 6;
+    if (ranked.empty()) {
+        frame.text(4, top + 2, "No runs yet. The dungeon awaits.", grey);
+    }
+    for (int i = 0; i < static_cast<int>(ranked.size()) && i < maxRows; ++i) {
+        const RunRecord& run = ranked[static_cast<std::size_t>(i)];
+        const auto orDash = [](const std::string& text) { return text.empty() ? std::string{"-"} : text; };
+        frame.text(4, top + 1 + i,
+            column(std::to_string(i + 1), 5) + column(std::to_string(run.deepestFloor), 7)
+                + column(std::to_string(run.level), 7) + column(std::to_string(run.gold), 8)
+                + column(orDash(run.className), 10) + column(orDash(run.raceName), 10) + column(orDash(run.killer), 22)
+                + (run.seed ? std::to_string(*run.seed) : std::string{"-"}),
+            i == 0 ? yellow : white);
+    }
+
+    const int footer = layout::screen.height - 2;
+    if (!notes.empty()) {
+        const std::string summary = std::to_string(notes.size()) + " damaged line" + (notes.size() == 1 ? "" : "s")
+            + " in the graveyard file skipped (first: " + notes.front() + ")";
+        frame.text(4, footer - 2, summary.substr(0, 112), grey);
+    }
+    frame.text(4, footer, "S: new run with a seed (type one shown here to replay it)   Esc: back", darkGrey);
 }
 
 void drawCharacterCreation(console::ScreenBuffer& frame, const CreationView& creation, std::uint64_t seed,

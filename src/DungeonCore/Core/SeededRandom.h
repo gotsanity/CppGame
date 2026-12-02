@@ -13,8 +13,10 @@ public:
     explicit SeededRandom(std::uint64_t seed);
 
     int uniformInt(int min, int max) override;
+    std::optional<std::uint64_t> seed() const override { return seed_; }
 
 private:
+    std::uint64_t seed_;
     std::mt19937_64 engine_;
 };
 
