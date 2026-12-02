@@ -30,8 +30,9 @@ Position randomWalkablePosition(const Floor& floor, RandomSource& random)
 
 } // namespace
 
-Game::Game(std::unique_ptr<RandomSource> random)
-    : random_{std::move(random)}
+Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
+    : settings_{settings}
+    , random_{std::move(random)}
     , floor_{makeStarterRoom()}
     , player_{randomWalkablePosition(floor_, *random_)}
 {
@@ -46,19 +47,56 @@ void Game::submit(const Command& command)
 void Game::advanceTicks(int ticks)
 {
     assert(ticks >= 0);
-    tick_ += static_cast<std::uint64_t>(ticks);
+    if (paused_) {
+        return;
+    }
+    for (int i = 0; i < ticks; ++i) {
+        advanceOneTick();
+    }
+}
+
+void Game::advanceOneTick()
+{
+    ++tick_;
+    if (heldMove_ && --ticksUntilNextStep_ <= 0) {
+        stepPlayer(*heldMove_, false);
+        ticksUntilNextStep_ = settings_.ticksFor(settings_.moveIntervalMs);
+    }
 }
 
 Snapshot Game::snapshot() const
 {
-    return Snapshot{floor_, player_, tick_, stats_};
+    return Snapshot{floor_, player_, tick_, stats_, paused_};
 }
 
 void Game::handle(const MoveCommand& command)
 {
-    const Position target = player_ + offsetOf(command.direction);
+    if (paused_) {
+        return;
+    }
+    stepPlayer(command.direction, true);
+    heldMove_ = command.direction;
+    ticksUntilNextStep_ = settings_.ticksFor(settings_.moveIntervalMs);
+}
+
+void Game::handle(const StopMovingCommand&)
+{
+    heldMove_.reset();
+}
+
+void Game::handle(const PauseCommand&)
+{
+    paused_ = !paused_;
+    heldMove_.reset();
+}
+
+void Game::stepPlayer(Direction direction, bool reportBump)
+{
+    const Position target = player_ + offsetOf(direction);
     if (!floor_.isWalkable(target)) {
-        log_.add("You bump into a wall.");
+        if (reportBump) {
+            log_.add("You bump into a wall.");
+        }
         return;
     }
     player_ = target;

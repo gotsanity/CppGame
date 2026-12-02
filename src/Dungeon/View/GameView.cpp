@@ -61,7 +61,7 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
     frame.put(area.left + player.x, area.top + player.y, L'@', console::colour::yellow);
 }
 
-void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats)
+void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats, bool paused)
 {
     const ScreenRect& area = layout::statsPanel;
     const WORD label = console::colour::darkGrey;
@@ -84,7 +84,15 @@ void drawStats(console::ScreenBuffer& frame, const PlayerStats& stats)
         textIn(frame, area, row++, line, value);
     }
 
-    textIn(frame, area, area.height - 1, "WASD: move  Esc: quit", label);
+    // Key hint, at the foot of the panel.
+    if (paused) {
+        textIn(frame, area, area.height - 2, "PAUSED", console::colour::yellow);
+        textIn(frame, area, area.height - 1, "P: resume  Esc: quit", label);
+    }
+    else {
+        textIn(frame, area, area.height - 2, "WASD: move (2 keys: diagonal)", label);
+        textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
+    }
 }
 
 void drawLog(console::ScreenBuffer& frame, const std::vector<std::string>& messages)
@@ -105,7 +113,7 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
     frame.clear();
     drawMap(frame, snapshot);
     drawDividers(frame);
-    drawStats(frame, snapshot.stats);
+    drawStats(frame, snapshot.stats, snapshot.paused);
     drawLog(frame, messages);
 }
 

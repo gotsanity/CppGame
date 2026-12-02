@@ -6,9 +6,11 @@
 #include "Core/SeededRandom.h"
 #include "Display/ScreenLayout.h"
 #include "Game/Game.h"
+#include "Game/Settings.h"
 #include "Input/KeyboardInput.h"
 #include "View/GameView.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -20,10 +22,8 @@ namespace {
 
 constexpr int screenWidth = dungeon::layout::screen.width;
 constexpr int screenHeight = dungeon::layout::screen.height;
-constexpr int ticksPerSecond = 20;
-constexpr std::chrono::nanoseconds tickLength = std::chrono::seconds{1} / ticksPerSecond;
-// If the loop falls this far behind (e.g. the window was dragged), resync instead of catching up.
-constexpr std::chrono::nanoseconds maxLag = tickLength * 5;
+// The keyboard is polled much more often than the simulation ticks, so chords resolve promptly.
+constexpr std::chrono::milliseconds inputPollInterval{5};
 
 std::uint64_t freshSeed()
 {
@@ -34,31 +34,39 @@ void run()
 {
     using clock = std::chrono::steady_clock;
 
-    dungeon::Game game{std::make_unique<dungeon::SeededRandom>(freshSeed())};
+    const dungeon::Settings settings; // defaults until the JSON config arrives (ticket 04)
+    const std::chrono::nanoseconds tickLength = std::chrono::seconds{1} / settings.ticksPerSecond;
+    // If the loop falls this far behind (e.g. the window was dragged), resync instead of catching up.
+    const std::chrono::nanoseconds maxLag = tickLength * 5;
+
+    dungeon::Game game{std::make_unique<dungeon::SeededRandom>(freshSeed()), settings};
     dungeon::console::ConsoleRenderer renderer{screenWidth, screenHeight};
     dungeon::console::ScreenBuffer frame{screenWidth, screenHeight};
-    dungeon::input::KeyboardInput input;
+    dungeon::input::KeyboardInput input{std::chrono::milliseconds{settings.chordWindowMs}};
 
     auto nextTick = clock::now();
     while (true) {
-        for (const dungeon::Command& command : input.poll()) {
+        auto now = clock::now();
+        for (const dungeon::Command& command : input.poll(now)) {
             game.submit(command);
         }
         if (input.quitRequested()) {
             break;
         }
 
-        game.advanceTicks(1);
+        if (now >= nextTick) {
+            game.advanceTicks(1);
 
-        dungeon::view::drawGame(frame, game.snapshot(), game.messages());
-        renderer.present(frame);
+            dungeon::view::drawGame(frame, game.snapshot(), game.messages());
+            renderer.present(frame);
 
-        nextTick += tickLength;
-        const auto now = clock::now();
-        if (now - nextTick > maxLag) {
-            nextTick = now;
+            nextTick += tickLength;
+            now = clock::now();
+            if (now - nextTick > maxLag) {
+                nextTick = now;
+            }
         }
-        std::this_thread::sleep_until(nextTick);
+        std::this_thread::sleep_until(std::min(nextTick, now + inputPollInterval));
     }
 }
 

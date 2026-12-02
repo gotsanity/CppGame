@@ -15,6 +15,7 @@ struct Snapshot {
     Position playerPosition;
     std::uint64_t tick = 0;
     PlayerStats stats;
+    bool paused = false;
 };
 
 } // namespace dungeon

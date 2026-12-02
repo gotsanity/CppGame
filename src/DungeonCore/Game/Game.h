@@ -4,12 +4,14 @@
 #include "Game/Command.h"
 #include "Game/MessageLog.h"
 #include "Game/PlayerStats.h"
+#include "Game/Settings.h"
 #include "Game/Snapshot.h"
 #include "World/Floor.h"
 #include "World/Position.h"
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,7 +23,8 @@ namespace dungeon {
 class Game {
 public:
     // Every random decision draws from `random`; the same seed gives the same game.
-    explicit Game(std::unique_ptr<RandomSource> random);
+    // `settings` holds the timing values (movement interval, ...); defaults are the shipped tuning.
+    explicit Game(std::unique_ptr<RandomSource> random, Settings settings = {});
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -31,11 +34,20 @@ public:
 
 private:
     void handle(const MoveCommand& command);
+    void handle(const StopMovingCommand& command);
+    void handle(const PauseCommand& command);
 
+    void advanceOneTick();
+    void stepPlayer(Direction direction, bool reportBump);
+
+    Settings settings_;
     std::unique_ptr<RandomSource> random_;
     Floor floor_;
     Position player_;
     std::uint64_t tick_ = 0;
+    bool paused_ = false;
+    std::optional<Direction> heldMove_;
+    int ticksUntilNextStep_ = 0;
     MessageLog log_;
     PlayerStats stats_ = placeholderPlayerStats();
 };
