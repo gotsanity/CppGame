@@ -281,10 +281,23 @@ Snapshot Game::snapshot() const
         monsters.push_back(
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
-    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
+    Snapshot snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
         killer_, creation_, floorItemViews(), inventoryView(),
         merchant_ && revealed_.isRevealed(merchant_->position) ? std::optional{merchant_->position} : std::nullopt,
         shopView()};
+    snapshot.seed = random_->seed();
+    snapshot.finishedRun = finishedRun();
+    return snapshot;
+}
+
+std::optional<RunRecord> Game::finishedRun() const
+{
+    if (mode_ != GameMode::Dead) {
+        return std::nullopt;
+    }
+    // Floors only go down, so the floor the player died on is the deepest one reached.
+    return RunRecord{depth_, character_.level, character_.className, character_.raceName, killer_, stats_.gold,
+        random_->seed()};
 }
 
 void Game::handle(const MoveCommand& command)
