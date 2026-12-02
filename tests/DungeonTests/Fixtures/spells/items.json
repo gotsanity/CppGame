@@ -1,0 +1,12 @@
+{
+  "items": [
+    { "id": "scroll-of-chromatic-orb", "name": "Scroll of Chromatic Orb", "glyph": "?", "kind": "scroll",
+      "spell": "chromatic_orb", "value": 50 },
+    { "id": "scroll-of-magic-missile", "name": "Scroll of Magic Missile", "glyph": "?", "kind": "scroll",
+      "spell": "magic_missile", "value": 50 },
+    { "id": "scroll-of-shatter", "name": "Scroll of Shatter", "glyph": "?", "kind": "scroll",
+      "spell": "shatter", "value": 150 },
+    { "id": "scroll-of-guiding-bolt", "name": "Scroll of Guiding Bolt", "glyph": "?", "kind": "scroll",
+      "spell": "guiding_bolt", "value": 50 }
+  ]
+}

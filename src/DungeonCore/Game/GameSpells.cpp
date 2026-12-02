@@ -351,6 +351,7 @@ std::optional<SpellcastingView> Game::spellcastingView() const
     view.saveDc = spellSaveDc(character_);
     view.attackBonus = spellAttackBonus(character_);
     view.turnUndead = character_.hasFeature(channelDivinityId);
+    view.spellbook = keepsSpellbook(character_);
     for (const std::size_t index : castableSpells(character_, content_.spells)) {
         const SpellDefinition& spell = content_.spells[index];
         SpellView entry;

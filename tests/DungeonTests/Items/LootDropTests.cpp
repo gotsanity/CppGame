@@ -138,5 +138,38 @@ TEST(LootDrop, WithoutLootDataNothingDrops)
     EXPECT_TRUE(fight.game.snapshot().items.empty());
 }
 
+TEST(LootDrop, AnEntryWithAMinimumDepthDropsOnlyFromThatDepthOn)
+{
+    const std::vector<std::string> corridor = {
+        "####",
+        "#@>#",
+        "####",
+    };
+    // Potions from depth 1, daggers (think: deep spell scrolls) only from depth 3; always a drop.
+    const std::string loot = R"({ "default": { "itemChancePercent": 100, "items": [
+        { "item": "potion" }, { "item": "dagger", "minDepth": 3 } ] } })";
+    Game game = makeStagedGame(corridor, StagedMonster{"goblin", 'g'}.json(), withItems(standardItemsFile(), loot));
+    const auto dropNames = [&](int drops) {
+        std::vector<std::string> names;
+        for (int i = 0; i < drops; ++i) {
+            game.dropLootFor("goblin", game.snapshot().playerPosition);
+        }
+        for (const FloorItemView& item : game.snapshot().items) {
+            names.push_back(item.name);
+        }
+        return names;
+    };
+
+    EXPECT_THAT(dropNames(40), ::testing::Not(Contains("Dagger")));
+
+    for (int depth = 2; depth <= 3; ++depth) {
+        game.submit(MoveCommand{Direction::East});
+        game.submit(StopMovingCommand{});
+        game.submit(DescendCommand{});
+    }
+    ASSERT_EQ(game.snapshot().stats.depth, 3);
+    EXPECT_THAT(dropNames(40), Contains("Dagger"));
+}
+
 } // namespace
 } // namespace dungeon::test

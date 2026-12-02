@@ -9,7 +9,9 @@
     {
       "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": ["int", "wis"],
       "startingGear": {},
-      "spellcasting": { "ability": "int", "slots": "full", "spellList": "known" }
+      "features": [ { "level": 1, "id": "arcane_recovery", "name": "Arcane Recovery" } ],
+      "spellcasting": { "ability": "int", "slots": "full", "spellList": "known",
+                        "startingSpells": ["fire_bolt", "magic_missile"] }
     },
     {
       "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],

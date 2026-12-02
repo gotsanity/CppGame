@@ -66,6 +66,9 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     character.trait = race.trait;
     character.savingThrowProficiencies = characterClass.savingThrows;
     character.spellcasting = characterClass.spellcasting;
+    if (characterClass.spellcasting) {
+        character.knownSpells = characterClass.spellcasting->startingSpells; // the Wizard's spellbook
+    }
     updateClassResources(character, 0); // level 1: spell slots, Channel Divinity (Magic/Spellcasting.h)
     character.skillProficiencies = characterClass.skillProficiencies;
     character.expertise = characterClass.expertise;

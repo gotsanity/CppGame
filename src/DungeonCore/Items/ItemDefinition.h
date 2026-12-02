@@ -90,6 +90,9 @@ struct ItemDefinition {
     std::optional<ItemEffect> effect; // consumables: what using one does
     std::optional<WeaponStats> weapon; // set for every "weapon" item
     std::optional<ArmourStats> armour; // set for every "armour" and "shield" item
+    // Scrolls: the spell written on it (index into ContentSet::spells; JSON "spell": "<spell id>").
+    // A Wizard copies it into its spellbook (Game/GameWizard.cpp).
+    std::optional<std::size_t> spell;
 };
 
 } // namespace dungeon

@@ -12,7 +12,15 @@
       { "item": "shield", "weight": 1 },
       { "item": "cloak", "weight": 1 },
       { "item": "amulet", "weight": 1 },
-      { "item": "ring", "weight": 1 }
+      { "item": "ring", "weight": 1 },
+      { "item": "scroll-of-magic-missile", "weight": 1 },
+      { "item": "scroll-of-burning-hands", "weight": 1 },
+      { "item": "scroll-of-thunderwave", "weight": 1 },
+      { "item": "scroll-of-chromatic-orb", "weight": 2 },
+      { "item": "scroll-of-shatter", "weight": 2, "minDepth": 3 },
+      { "item": "scroll-of-acid-arrow", "weight": 2, "minDepth": 3 },
+      { "item": "scroll-of-fireball", "weight": 1, "minDepth": 5 },
+      { "item": "scroll-of-lightning-bolt", "weight": 1, "minDepth": 5 }
     ]
   },
   "monsters": {

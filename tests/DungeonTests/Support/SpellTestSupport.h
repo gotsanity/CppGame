@@ -12,8 +12,8 @@
 
 namespace dungeon::test {
 
-// The spells fixture's classes and spells, with the characters fixture's races and items and the
-// levelling table.
+// The spells fixture's classes, spells and items (spell scrolls), with the characters fixture's
+// races and the levelling table.
 inline StagedOptions spellOptions()
 {
     StagedOptions options;
@@ -21,7 +21,7 @@ inline StagedOptions spellOptions()
         {"classes.json", fixtureFile("spells", "classes.json")},
         {"spells.json", fixtureFile("spells", "spells.json")},
         {"races.json", fixtureFile("characters", "races.json")},
-        {"items.json", fixtureFile("characters", "items.json")},
+        {"items.json", fixtureFile("spells", "items.json")},
         {"levelling.json", fixtureFile("levelling", "levelling.json")},
     };
     return options;

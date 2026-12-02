@@ -21,6 +21,7 @@ struct LootEntry {
     std::size_t item = 0; // index into ContentSet::items
     int weight = 1;
     int quantity = 1;
+    int minDepth = 1; // dropped only from this depth on (deeper spell scrolls)
 };
 
 // What one monster drops when it dies (loot.json). Gold and at most one item.
@@ -51,11 +52,13 @@ struct LootDrop {
     std::vector<Item> items;
 };
 
-// Rolls `table`, drawing in this order (so tests can force each roll):
+// Rolls `table` at `depth`; only entries whose minDepth <= depth can drop. Draws in this order
+// (so tests can force each roll):
 //   1. the gold dice, if the table has gold;
-//   2. a d100 (uniformInt(1, 100)) against itemChancePercent, if the table has items and the
-//      chance is between 1 and 99 (0 never drops an item, 100 always does without a roll);
-//   3. on a drop, uniformInt(1, total weight) to pick the entry (entries in table order).
-LootDrop rollLoot(const LootTable& table, RandomSource& random);
+//   2. a d100 (uniformInt(1, 100)) against itemChancePercent, if the table has items for this
+//      depth and the chance is between 1 and 99 (0 never drops an item, 100 always does without
+//      a roll);
+//   3. on a drop, uniformInt(1, total weight of those entries) to pick one (in table order).
+LootDrop rollLoot(const LootTable& table, int depth, RandomSource& random);
 
 } // namespace dungeon

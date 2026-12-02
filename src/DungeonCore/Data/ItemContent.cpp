@@ -96,7 +96,7 @@ ArmourStats parseArmour(const JsonFields& fields, ItemKind kind)
     return armour;
 }
 
-ItemDefinition parseItem(const JsonFields& fields)
+ItemDefinition parseItem(const JsonFields& fields, const std::vector<SpellDefinition>& spells)
 {
     ItemDefinition item;
     item.id = fields.requiredString("id");
@@ -127,6 +127,18 @@ ItemDefinition parseItem(const JsonFields& fields)
     }
     if (item.kind == ItemKind::Consumable && !(item.effect && item.effect->heal)) {
         fields.fail("effect", "a consumable needs an effect (e.g. \"heal\": \"2d4+2\")");
+    }
+    if (fields.has("spell")) {
+        if (item.kind != ItemKind::Scroll) {
+            fields.fail("spell", "only a \"scroll\" item can hold a spell");
+        }
+        const std::string id = fields.requiredString("spell");
+        const auto found = std::find_if(
+            spells.begin(), spells.end(), [&](const SpellDefinition& spell) { return spell.id == id; });
+        if (found == spells.end()) {
+            fields.fail("spell", "no spell \"" + id + "\" in spells.json");
+        }
+        item.spell = static_cast<std::size_t>(found - spells.begin());
     }
     if (fields.has("weapon")) {
         if (item.kind != ItemKind::Weapon) {
@@ -193,6 +205,9 @@ LootTable parseLootTable(const JsonFields& fields, const std::vector<ItemDefinit
                     entryFields.fail("quantity", "must be 1 for an item that doesn't stack");
                 }
             }
+            if (entryFields.has("minDepth")) {
+                entry.minDepth = entryFields.requiredPositiveInt("minDepth");
+            }
             table.items.push_back(entry);
         }
     }
@@ -201,11 +216,11 @@ LootTable parseLootTable(const JsonFields& fields, const std::vector<ItemDefinit
 
 } // namespace
 
-std::vector<ItemDefinition> parseItems(const JsonFields& fields)
+std::vector<ItemDefinition> parseItems(const JsonFields& fields, const std::vector<SpellDefinition>& spells)
 {
     std::vector<ItemDefinition> items;
     for (const JsonFields& entry : fields.requiredObjectArray("items")) {
-        ItemDefinition item = parseItem(entry);
+        ItemDefinition item = parseItem(entry, spells);
         const bool duplicate = std::any_of(
             items.begin(), items.end(), [&](const ItemDefinition& earlier) { return earlier.id == item.id; });
         if (duplicate) {

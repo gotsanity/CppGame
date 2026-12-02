@@ -259,13 +259,14 @@ void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dunge
     prompt = {};
 }
 
-// The casting menu's keys (from the menu input): C toggles it, 1-9 cast that line's spell, T is
-// Turn Undead. Returns true if it used the key (so the ability prompt doesn't see it too).
+// The casting menu's keys (from the menu input): C toggles it, 1-9 cast that line's spell, 0
+// turns the page (a big spellbook), T is Turn Undead. Returns true if it used the key (so the ability prompt doesn't see it too).
 bool handleSpellMenuKey(int key, dungeon::view::SpellMenu& menu, dungeon::view::AbilityPrompt& prompt, dungeon::Game& game)
 {
     const dungeon::Snapshot snapshot = game.snapshot();
     if (key == 'C') {
         menu.open = snapshot.spellcasting.has_value() && !menu.open;
+        menu.page = 0;
         prompt = {};
         return true;
     }
@@ -278,12 +279,19 @@ bool handleSpellMenuKey(int key, dungeon::view::SpellMenu& menu, dungeon::view::
         menu.open = false; // another screen takes over
         return false;
     }
-    if (!menu.open || !snapshot.spellcasting || key < '1' || key > '9') {
+    if (!menu.open || !snapshot.spellcasting || key < '0' || key > '9') {
         return false;
     }
-    const auto pick = static_cast<std::size_t>(key - '1');
+    const int count = static_cast<int>(snapshot.spellcasting->spells.size());
+    const int pages = std::max(1, (count + dungeon::view::spellMenuPageSize - 1) / dungeon::view::spellMenuPageSize);
+    if (key == '0') {
+        menu.page = (menu.page + 1) % pages;
+        return true;
+    }
+    const auto pick = static_cast<std::size_t>((menu.page % pages) * dungeon::view::spellMenuPageSize + (key - '1'));
     if (pick < snapshot.spellcasting->spells.size()) {
         menu.open = false;
+        menu.page = 0;
         game.submit(dungeon::CastSpellCommand{snapshot.spellcasting->spells[pick].id});
     }
     return true;

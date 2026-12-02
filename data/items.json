@@ -116,6 +116,23 @@
     { "id": "dungeoneers-pack", "name": "Dungeoneer's Pack", "glyph": "(", "kind": "misc", "value": 12 },
     { "id": "burglars-pack", "name": "Burglar's Pack", "glyph": "(", "kind": "misc", "value": 16 },
     { "id": "scholars-pack", "name": "Scholar's Pack", "glyph": "(", "kind": "misc", "value": 40 },
-    { "id": "priests-pack", "name": "Priest's Pack", "glyph": "(", "kind": "misc", "value": 19 }
+    { "id": "priests-pack", "name": "Priest's Pack", "glyph": "(", "kind": "misc", "value": 19 },
+
+    { "id": "scroll-of-magic-missile", "name": "Scroll of Magic Missile", "glyph": "?", "kind": "scroll",
+      "spell": "magic_missile", "value": 50 },
+    { "id": "scroll-of-burning-hands", "name": "Scroll of Burning Hands", "glyph": "?", "kind": "scroll",
+      "spell": "burning_hands", "value": 50 },
+    { "id": "scroll-of-thunderwave", "name": "Scroll of Thunderwave", "glyph": "?", "kind": "scroll",
+      "spell": "thunderwave", "value": 50 },
+    { "id": "scroll-of-chromatic-orb", "name": "Scroll of Chromatic Orb", "glyph": "?", "kind": "scroll",
+      "spell": "chromatic_orb", "value": 50 },
+    { "id": "scroll-of-shatter", "name": "Scroll of Shatter", "glyph": "?", "kind": "scroll",
+      "spell": "shatter", "value": 150 },
+    { "id": "scroll-of-acid-arrow", "name": "Scroll of Acid Arrow", "glyph": "?", "kind": "scroll",
+      "spell": "acid_arrow", "value": 150 },
+    { "id": "scroll-of-fireball", "name": "Scroll of Fireball", "glyph": "?", "kind": "scroll",
+      "spell": "fireball", "value": 300 },
+    { "id": "scroll-of-lightning-bolt", "name": "Scroll of Lightning Bolt", "glyph": "?", "kind": "scroll",
+      "spell": "lightning_bolt", "value": 300 }
   ]
 }

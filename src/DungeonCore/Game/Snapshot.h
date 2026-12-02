@@ -45,7 +45,7 @@ struct InventorySlotView {
     char glyph = '?';
     ItemKind kind = ItemKind::Misc;
     int quantity = 1;
-    bool usable = false; // UseItemCommand does something with it (a potion)
+    bool usable = false; // UseItemCommand does something with it (a potion, a spell scroll)
     bool equippable = false; // EquipCommand can wear or wield it
     // Its magic in words, e.g. "+1 to hit and damage; Flaming: +1d6 fire damage on a hit"
     // ("" for a mundane item). The name shows the +N and every property too.
@@ -123,6 +123,9 @@ struct SpellcastingView {
     int attackBonus = 0;
     std::vector<SpellView> spells; // in data order
     bool turnUndead = false;       // has Channel Divinity (Turn Undead): TurnUndeadCommand
+    // A spellbook caster (the Wizard): `spells` is its spellbook (what it can cast now); it adds
+    // spells by using scrolls (UseItemCommand).
+    bool spellbook = false;
 };
 
 // A read-only copy of everything the executable may draw. Built by Game::snapshot().

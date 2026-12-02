@@ -40,8 +40,14 @@
         "equip": ["quarterstaff"],
         "items": [ { "item": "spellbook" }, { "item": "arcane-focus" }, { "item": "scholars-pack" } ]
       },
-      "features": [ { "level": 1, "id": "spellcasting", "name": "Spellcasting" } ],
-      "spellcasting": { "ability": "int", "slots": "full", "spellList": "known" }
+      "features": [
+        { "level": 1, "id": "spellcasting", "name": "Spellcasting" },
+        { "level": 1, "id": "arcane_recovery", "name": "Arcane Recovery" }
+      ],
+      "spellcasting": {
+        "ability": "int", "slots": "full", "spellList": "known",
+        "startingSpells": ["fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile", "burning_hands", "thunderwave"]
+      }
     },
     {
       "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],

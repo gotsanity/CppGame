@@ -91,7 +91,7 @@ TEST(SpellList, AClericKnowsItsWholeClassListUpToItsHighestSlotLevel)
 TEST(SpellList, AWizardCastsOnlyTheSpellsItKnows)
 {
     StagedFight fight = casterFight(goblinAcrossTheRoom, sittingTarget().json(), "wizard");
-    EXPECT_TRUE(menuSpells(fight.game.snapshot()).empty()); // an empty spellbook (filled by #26)
+    EXPECT_THAT(menuSpells(fight.game.snapshot()), ElementsAre("fire_bolt", "magic_missile")); // its starting spellbook
     EXPECT_EQ(fight.game.snapshot().spellcasting->ability, "INT");
 
     PlayerCharacter wizard = fight.game.playerCharacter();

@@ -81,6 +81,9 @@ struct ClassSpellcasting {
     // Row i: the slots at class level i + 1 (the 5e table goes to level 20; past it see
     // LevellingSettings::PastTable::extraSpellSlotEveryLevels).
     std::vector<SpellSlots> slotTable;
+    // SpellList::Known casters: the spell ids a new character's spellbook starts with
+    // (classes.json "startingSpells"; every id must be in spells.json).
+    std::vector<std::string> startingSpells;
 };
 
 } // namespace dungeon
