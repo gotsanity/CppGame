@@ -64,6 +64,12 @@
     <ClCompile Include="**\*.cpp" />
     <ClInclude Include="**\*.h" />
   </ItemGroup>
+  <!-- The game data (repo-root data\) is copied to data\ next to Dungeon.exe, where main.cpp loads it. -->
+  <ItemGroup>
+    <CopyFileToFolders Include="$(RepoRoot)data\**\*.json">
+      <DestinationFolders>$(OutDir)data\%(RecursiveDir)</DestinationFolders>
+    </CopyFileToFolders>
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\DungeonCore\DungeonCore.vcxproj">
       <Project>{7DBA7866-7411-4D47-8B5C-F7ED0B23CD11}</Project>

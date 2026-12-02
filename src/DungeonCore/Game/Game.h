@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/RandomSource.h"
+#include "Data/ContentSet.h"
 #include "Game/Command.h"
 #include "Game/MessageLog.h"
 #include "Game/PlayerStats.h"
@@ -25,13 +26,20 @@ class Game {
 public:
     // Every random decision draws from `random`; the same seed gives the same game.
     // `settings` holds the timing values (movement interval, ...); defaults are the shipped tuning.
+    // The content set is otherwise empty: fine for tests that need no definitions.
     explicit Game(std::unique_ptr<RandomSource> random, Settings settings = {});
+    // `content` is everything loaded from the JSON data files (Data/ContentLoader.h),
+    // including the settings from config.json.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
 
     Snapshot snapshot() const;
     const std::vector<std::string>& messages() const { return log_.lines(); }
+
+    // The tuning values this game was built with (tick rate, movement interval, chord window, ...).
+    const Settings& settings() const { return content_.settings; }
 
 private:
     void handle(const MoveCommand& command);
@@ -41,8 +49,8 @@ private:
     void advanceOneTick();
     void stepPlayer(Direction direction, bool reportBump);
 
-    Settings settings_;
     std::unique_ptr<RandomSource> random_;
+    ContentSet content_;
     std::unique_ptr<FloorGenerator> generator_;
     Floor floor_;
     Position player_;

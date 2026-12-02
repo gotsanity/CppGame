@@ -24,12 +24,17 @@ std::uint64_t drawFloorSeed(RandomSource& random)
 } // namespace
 
 Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
-    : settings_{settings}
-    , random_{std::move(random)}
+    : Game{std::move(random), ContentSet{settings}}
+{
+}
+
+Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
+    : random_{std::move(random)}
+    , content_{std::move(content)}
     , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
     , floor_{1, 1}
 {
-    GeneratedFloor first = generator_->generate(drawFloorSeed(*random_), firstDepth, settings_.floor);
+    GeneratedFloor first = generator_->generate(drawFloorSeed(*random_), firstDepth, settings().floor);
     floor_ = std::move(first.floor);
     player_ = first.start;
     log_.add("You enter the dungeon.");
@@ -56,7 +61,7 @@ void Game::advanceOneTick()
     ++tick_;
     if (heldMove_ && --ticksUntilNextStep_ <= 0) {
         stepPlayer(*heldMove_, false);
-        ticksUntilNextStep_ = settings_.ticksFor(settings_.moveIntervalMs);
+        ticksUntilNextStep_ = settings().ticksFor(settings().moveIntervalMs);
     }
 }
 
@@ -72,7 +77,7 @@ void Game::handle(const MoveCommand& command)
     }
     stepPlayer(command.direction, true);
     heldMove_ = command.direction;
-    ticksUntilNextStep_ = settings_.ticksFor(settings_.moveIntervalMs);
+    ticksUntilNextStep_ = settings().ticksFor(settings().moveIntervalMs);
 }
 
 void Game::handle(const StopMovingCommand&)

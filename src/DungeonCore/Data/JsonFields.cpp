@@ -1,0 +1,99 @@
+#include "Data/JsonFields.h"
+
+#include "Data/ContentError.h"
+
+#include <limits>
+#include <utility>
+
+namespace dungeon {
+
+namespace {
+
+// "a string", "an array", ... for error messages.
+std::string describeType(const nlohmann::json& value)
+{
+    if (value.is_number_float()) {
+        return "a fractional number";
+    }
+    const std::string name = value.type_name();
+    const bool vowel = name.find_first_of("aeiou") == 0;
+    return (vowel ? "an " : "a ") + name;
+}
+
+} // namespace
+
+nlohmann::json parseDataFile(const std::string& file, const std::string& text)
+{
+    try {
+        nlohmann::json json = nlohmann::json::parse(text);
+        if (!json.is_object()) {
+            throw ContentError{file, "", "expected an object at the top level, got " + describeType(json)};
+        }
+        return json;
+    }
+    catch (const nlohmann::json::parse_error& error) {
+        throw ContentError{file, "", std::string{"not valid JSON ("} + error.what() + ")"};
+    }
+}
+
+JsonFields::JsonFields(const nlohmann::json& object, std::string file, std::string path)
+    : object_{object}
+    , file_{std::move(file)}
+    , path_{std::move(path)}
+{
+}
+
+int JsonFields::requiredInt(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_number_integer()) {
+        fail(key, "expected an integer, got " + describeType(value));
+    }
+    const bool fits = value.is_number_unsigned()
+        ? value.get<unsigned long long>() <= static_cast<unsigned long long>(std::numeric_limits<int>::max())
+        : value.get<long long>() >= std::numeric_limits<int>::min()
+            && value.get<long long>() <= std::numeric_limits<int>::max();
+    if (!fits) {
+        fail(key, "integer " + value.dump() + " is out of range");
+    }
+    return value.get<int>();
+}
+
+int JsonFields::requiredPositiveInt(std::string_view key) const
+{
+    const int value = requiredInt(key);
+    if (value < 1) {
+        fail(key, "must be at least 1, got " + std::to_string(value));
+    }
+    return value;
+}
+
+JsonFields JsonFields::requiredObject(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_object()) {
+        fail(key, "expected an object, got " + describeType(value));
+    }
+    return JsonFields{value, file_, pathOf(key)};
+}
+
+void JsonFields::fail(std::string_view key, const std::string& problem) const
+{
+    throw ContentError{file_, pathOf(key), problem};
+}
+
+const nlohmann::json& JsonFields::required(std::string_view key) const
+{
+    const auto found = object_.find(key);
+    if (found == object_.end()) {
+        fail(key, "missing required field");
+    }
+    return *found;
+}
+
+std::string JsonFields::pathOf(std::string_view key) const
+{
+    return path_.empty() ? std::string{key} : path_ + "." + std::string{key};
+}
+
+} // namespace dungeon

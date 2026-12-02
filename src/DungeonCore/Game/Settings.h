@@ -6,8 +6,14 @@
 
 namespace dungeon {
 
-// Timing and tuning values. The defaults are the shipped tuning; the JSON config (ticket 04)
-// fills this struct, so every field must keep a sensible default.
+// An inclusive range of milliseconds, e.g. a timer that fires every min..max ms.
+struct MillisecondRange {
+    int min = 0;
+    int max = 0;
+};
+
+// Timing and tuning values. The defaults are the shipped tuning; data/config.json fills this
+// struct (Data/ContentLoader.cpp), so every field must keep a sensible default.
 struct Settings {
     // Fixed simulation rate: Game::advanceTicks(1) is one tick of this length.
     int ticksPerSecond = 20;
@@ -16,6 +22,8 @@ struct Settings {
     // Two WASD keys pressed within this window form a diagonal chord. Read by the executable's
     // input layer only; the facade never sees chords, just 8-way moves.
     int chordWindowMs = 60;
+    // Each monster takes a wander step on its own timer, re-rolled in this range.
+    MillisecondRange monsterWanderIntervalMs{500, 1000};
 
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;
