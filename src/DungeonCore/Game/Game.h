@@ -4,6 +4,7 @@
 #include "Data/ContentSet.h"
 #include "Game/Command.h"
 #include "Game/MessageLog.h"
+#include "Game/PlayerStats.h"
 #include "Game/Settings.h"
 #include "Game/Snapshot.h"
 #include "World/Floor.h"
@@ -56,6 +57,7 @@ private:
     std::optional<Direction> heldMove_;
     int ticksUntilNextStep_ = 0;
     MessageLog log_;
+    PlayerStats stats_ = placeholderPlayerStats();
 };
 
 } // namespace dungeon
