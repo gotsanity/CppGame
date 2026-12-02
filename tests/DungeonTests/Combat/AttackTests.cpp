@@ -96,7 +96,7 @@ TEST(Attack, TheAttackBonusAndDamageComeFromThePlayersAbilitiesProficiencyAndWea
     PlayerCharacter rogue = testHero();
     rogue.abilities.dexterity = 18; // +4
     rogue.proficiencyBonus = 3;
-    rogue.weapon = Weapon{"Rapier", DiceExpression{1, 6, 0}, Ability::Dexterity};
+    rogue.unarmed = Weapon{"Rapier", DiceExpression{1, 6, 0}, Ability::Dexterity};
     fight.game.setPlayerCharacter(rogue);
 
     fight.dice.forceD20(5);    // 5 + 4 + 3 = 12

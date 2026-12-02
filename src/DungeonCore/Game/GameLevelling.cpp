@@ -40,6 +40,7 @@ void Game::handle(const ImproveAbilitiesCommand& command)
         log_.add(*refusal);
         return;
     }
+    refreshArmourClass(); // DEX feeds AC, which is cached on the character
     log_.add("You improve your abilities: " + changes + ".");
 }
 

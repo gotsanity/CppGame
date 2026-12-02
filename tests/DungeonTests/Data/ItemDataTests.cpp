@@ -159,5 +159,74 @@ TEST(ItemData, TheShippedItemsAndLootLoad)
     EXPECT_TRUE(content.loot.fallback.gold.has_value());
 }
 
+// --- Weapon and armour stats (equipment) -------------------------------------------------------
+
+std::string weaponJson(const std::string& weapon, const std::string& extraItems = {})
+{
+    return itemsFile(R"j({ "id": "w", "name": "W", "glyph": ")", "kind": "weapon", "weapon": )j" + weapon + " }"
+        + extraItems);
+}
+
+TEST(ItemData, WeaponStatsAndPropertiesAreLoaded)
+{
+    const ContentSet content = loadItems(weaponJson(R"({ "damage": "1d8", "damageType": "slashing",
+        "properties": ["finesse", "light", "reach"], "versatile": "1d10",
+        "ranged": { "range": 80, "ammo": "arrow" } })",
+        R"(, { "id": "arrow", "name": "Arrow", "glyph": "/", "kind": "misc", "stackable": true })"));
+    const WeaponStats& weapon = *content.items[0].weapon;
+    EXPECT_EQ(weapon.damage, (DiceExpression{1, 8, 0}));
+    EXPECT_EQ(weapon.damageType, DamageType::Slashing);
+    EXPECT_TRUE(weapon.finesse);
+    EXPECT_TRUE(weapon.light);
+    EXPECT_TRUE(weapon.reach);
+    EXPECT_FALSE(weapon.heavy);
+    EXPECT_FALSE(weapon.twoHanded);
+    EXPECT_EQ(weapon.versatile, (DiceExpression{1, 10, 0}));
+    ASSERT_TRUE(weapon.ranged.has_value());
+    EXPECT_EQ(weapon.ranged->rangeFeet, 80);
+    EXPECT_EQ(weapon.ranged->ammoItem, 1u);
+}
+
+TEST(ItemData, AWeaponWithoutStatsIsImprovised)
+{
+    const ContentSet content = loadItems(standardItemsFile());
+    ASSERT_TRUE(content.items[1].weapon.has_value());
+    EXPECT_EQ(content.items[1].weapon->damage, (DiceExpression{1, 4, 0}));
+}
+
+TEST(ItemData, BadWeaponStatsAreRejected)
+{
+    EXPECT_EQ(loadExpectingError(weaponJson(R"({ "damage": "1d8", "properties": ["sharp"] })")).field(),
+        "items[0].weapon.properties[0]");
+    EXPECT_EQ(loadExpectingError(weaponJson(R"({ "damage": "1d8", "damageType": "cheese" })")).field(),
+        "items[0].weapon.damageType");
+    EXPECT_EQ(loadExpectingError(weaponJson(R"({ "damage": "1d8", "ranged": { "range": 80, "ammo": "rock" } })")).field(),
+        "items[0].weapon.ranged.ammo");
+    EXPECT_EQ(loadExpectingError(itemsFile(
+        R"({ "id": "c", "name": "C", "glyph": "(", "kind": "cloak", "weapon": { "damage": "1d4" } })")).field(),
+        "items[0].weapon");
+}
+
+TEST(ItemData, ArmourStatsAreLoadedAndAShieldDefaultsToPlusTwo)
+{
+    const ContentSet content = loadItems(itemsFile(R"({ "id": "a", "name": "A", "glyph": "[", "kind": "armour",
+        "armour": { "category": "medium", "baseArmourClass": 14 } },
+        { "id": "s", "name": "S", "glyph": "[", "kind": "shield" })"));
+    EXPECT_EQ(content.items[0].armour->category, ArmourCategory::Medium);
+    EXPECT_EQ(content.items[0].armour->armourClass, 14);
+    EXPECT_EQ(content.items[1].armour->category, ArmourCategory::Shield);
+    EXPECT_EQ(content.items[1].armour->armourClass, 2);
+}
+
+TEST(ItemData, BadArmourStatsAreRejected)
+{
+    EXPECT_EQ(loadExpectingError(itemsFile(R"({ "id": "a", "name": "A", "glyph": "[", "kind": "armour" })")).field(),
+        "items[0].armour");
+    EXPECT_EQ(loadExpectingError(itemsFile(R"({ "id": "a", "name": "A", "glyph": "[", "kind": "armour",
+        "armour": { "category": "cardboard", "baseArmourClass": 11 } })")).field(), "items[0].armour.category");
+    EXPECT_EQ(loadExpectingError(itemsFile(R"({ "id": "a", "name": "A", "glyph": "[", "kind": "armour",
+        "armour": { "category": "shield" } })")).field(), "items[0].armour.category");
+}
+
 } // namespace
 } // namespace dungeon::test

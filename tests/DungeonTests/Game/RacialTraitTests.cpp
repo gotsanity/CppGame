@@ -26,6 +26,7 @@ StagedOptions withRaces()
     options.extraFiles = {
         {"classes.json", fixtureFile("characters", "classes.json")},
         {"races.json", fixtureFile("characters", "races.json")},
+        {"items.json", fixtureFile("characters", "items.json")}, // the classes' starting gear
     };
     return options;
 }

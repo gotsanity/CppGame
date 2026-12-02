@@ -3,6 +3,7 @@
 // and levels past the table give the smaller fixed rewards from config.json.
 
 #include "Support/CombatTestSupport.h"
+#include "Support/ItemTestSupport.h"
 #include "Support/StagedGame.h"
 #include "Support/TestData.h"
 
@@ -388,6 +389,7 @@ TEST(Levelling, ClassFeaturesUnlockAtTheLevelsTheClassDataGives)
     StagedOptions options = levellingOptions();
     options.extraFiles.emplace("classes.json", fixtureFile("levelling", "classes.json"));
     options.extraFiles.emplace("races.json", fixtureFile("characters", "races.json"));
+    options.extraFiles.emplace("items.json", fixtureFile("characters", "items.json"));
     StagedFight fight = makeStagedFight(arena, preyJson("1/4"), options);
     fight.game.createCharacter({AbilityScores{15, 12, 14, 10, 13, 8}, "fighter", "human"});
     EXPECT_TRUE(fight.game.playerCharacter().hasFeature("second_wind"));
@@ -399,6 +401,48 @@ TEST(Levelling, ClassFeaturesUnlockAtTheLevelsTheClassDataGives)
     EXPECT_EQ(fight.game.snapshot().stats.features, (std::vector<std::string>{"Second Wind", "Action Surge"}));
     EXPECT_TRUE(logContains(fight.game, "You reach level 2!"));
     EXPECT_TRUE(logContains(fight.game, ", Action Surge."));
+}
+
+// AC is cached on the character; an improvement that raises DEX must refresh it.
+
+// The prey fight with a light and a heavy armour in items.json; the hero (DEX 10) wears `armourId`
+// and is at level 4 with one improvement to spend.
+StagedFight armouredPreyFight(const std::string& armourId)
+{
+    StagedOptions options = levellingOptions();
+    options.extraFiles.emplace("items.json", itemsFile(R"j(
+        { "id": "leather", "name": "Leather Armour", "glyph": "[", "kind": "armour",
+          "armour": { "category": "light", "baseArmourClass": 11 } },
+        { "id": "chain", "name": "Chain Mail", "glyph": "[", "kind": "armour",
+          "armour": { "category": "heavy", "baseArmourClass": 16 } })j"));
+    StagedFight fight = makeStagedFight(arena, preyJson("1/4"), options);
+    fight.game.setPlayerCharacter(testHero());
+    EXPECT_TRUE(fight.game.giveItem(armourId, 1));
+    fight.game.submit(EquipCommand{0});
+    fight.game.gainExperience(2700); // level 4
+    return fight;
+}
+
+TEST(Levelling, RaisingDexterityInLightArmourRaisesArmourClass)
+{
+    StagedFight fight = armouredPreyFight("leather");
+    ASSERT_EQ(fight.game.snapshot().stats.armourClass, 11); // 11 + DEX 10 (+0)
+
+    fight.game.submit(ImproveAbilitiesCommand{Ability::Dexterity, std::nullopt}); // DEX 12 (+1)
+
+    EXPECT_EQ(fight.game.snapshot().stats.armourClass, 12);
+    EXPECT_EQ(fight.game.playerCharacter().armourClass, 12);
+}
+
+TEST(Levelling, RaisingDexterityInHeavyArmourLeavesArmourClassAlone)
+{
+    StagedFight fight = armouredPreyFight("chain");
+    ASSERT_EQ(fight.game.snapshot().stats.armourClass, 16);
+
+    fight.game.submit(ImproveAbilitiesCommand{Ability::Dexterity, std::nullopt});
+
+    EXPECT_EQ(fight.game.snapshot().stats.abilities.dexterity, 12);
+    EXPECT_EQ(fight.game.snapshot().stats.armourClass, 16);
 }
 
 } // namespace

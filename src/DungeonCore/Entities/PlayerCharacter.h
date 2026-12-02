@@ -5,6 +5,7 @@
 #include "Entities/ClassFeature.h"
 #include "Entities/LimitedResource.h"
 #include "Entities/RacialTrait.h"
+#include "Items/Equipment.h"
 
 #include <algorithm>
 #include <string>
@@ -13,25 +14,34 @@
 
 namespace dungeon {
 
-// The weapon the player attacks with. Until equipment exists (gear ticket), the character
-// carries exactly one.
+// A natural attack: what the player hits with while the main hand is empty.
 struct Weapon {
     std::string name = "Fists";
     DiceExpression damage{1, 4, 0}; // the weapon's own dice; the ability modifier is added on top
     Ability ability = Ability::Strength; // the ability its attack and damage rolls use
 };
 
-// The player's combat numbers. Game holds one; character creation (classes, races) and
-// equipment replace the placeholder through Game::setPlayerCharacter. Combat code reads attack
-// bonus, damage and AC from here, never from literals.
+// The player's combat numbers. Game holds one; character creation (classes, races) replaces the
+// placeholder through Game::setPlayerCharacter. Combat code gets attack bonus, damage and AC
+// through Combat/PlayerGear.h, never from literals.
 struct PlayerCharacter {
     AbilityScores abilities;
     int proficiencyBonus = 2;
     int maxHitPoints = 10;
     int hitPoints = 10;
+    // Derived: the AC that DEX and worn gear give (Combat/PlayerGear.h: playerArmourClass). Game
+    // recomputes it whenever the character or its equipment changes, so don't write it: set
+    // unarmouredArmourClass or equip armour instead.
     int armourClass = 10;
-    int speed = 30; // feet per turn; 5 ft = one square
-    Weapon weapon;
+    // AC with no body armour, before the DEX modifier (5e: 10).
+    int unarmouredArmourClass = 10;
+    int speed = 30;     // feet per turn; 5 ft = one square
+    bool small = false; // a Small race (Halfling): heavy weapons attack at disadvantage
+    // What it attacks with while the main hand is empty.
+    Weapon unarmed;
+    // Worn and wielded items (Items index ContentSet::items). Weapon, armour and shield stats
+    // come from these.
+    Equipment equipment;
 
     // Who the character is (set by character creation; the placeholder leaves them empty).
     std::string className; // e.g. "Fighter"
@@ -40,12 +50,6 @@ struct PlayerCharacter {
     int hitDie = 10; // sides of the class's hit die (levelling and short rests roll it)
     std::vector<Ability> savingThrowProficiencies;
     RacialTrait trait;
-    // What else is worn, by name, for the stats panel (empty: nothing). The items ticket
-    // replaces these with real equipment.
-    std::string armourName;
-    std::string offHandName;
-    std::vector<std::string> pack; // other starting gear
-
     // Levelling (Entities/Levelling.h).
     std::string classId; // the ClassDefinition id ("fighter"); empty for the placeholder
     int experience = 0;  // total XP earned
@@ -67,8 +71,8 @@ struct PlayerCharacter {
     }
 };
 
-// A stand-in level-1 fighter until character creation exists: STR 16, DEX 14, CON 14, 12 HP,
-// AC 16 (chain mail), a longsword (1d8, STR).
+// A stand-in level-1 fighter for games without class data: STR 16, DEX 14, CON 14, 12 HP,
+// AC 16, and fists that hit like a longsword (1d8, STR).
 inline PlayerCharacter placeholderCharacter()
 {
     PlayerCharacter character;
@@ -76,9 +80,10 @@ inline PlayerCharacter placeholderCharacter()
     character.proficiencyBonus = 2;
     character.maxHitPoints = 12;
     character.hitPoints = 12;
+    character.unarmouredArmourClass = 14; // + DEX 2 = 16
     character.armourClass = 16;
     character.speed = 30;
-    character.weapon = Weapon{"Longsword", DiceExpression{1, 8, 0}, Ability::Strength};
+    character.unarmed = Weapon{"Longsword", DiceExpression{1, 8, 0}, Ability::Strength};
     return character;
 }
 

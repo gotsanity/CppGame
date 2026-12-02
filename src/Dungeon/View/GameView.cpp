@@ -99,7 +99,16 @@ void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const
         const bool selected = static_cast<int>(i) == screen.cursor;
         textIn(frame, area, 3 + static_cast<int>(i), line, selected ? console::colour::highlight : console::colour::white);
     }
-    textIn(frame, area, area.height - 1, "W/S: select  E: use  X: drop  I/Esc: close", console::colour::darkGrey);
+    // What is worn, numbered for the unequip keys (the stats panel lists the same).
+    const int equippedTop = 3 + Inventory::capacity + 1;
+    for (std::size_t i = 0; i < snapshot.stats.equipment.size(); ++i) {
+        const EquippedItem& item = snapshot.stats.equipment[i];
+        const std::string line = std::to_string(i + 1) + ") " + item.slot + ": " + (item.item.empty() ? "-" : item.item);
+        frame.text(area.left + 1 + static_cast<int>(i % 4) * 22, area.top + equippedTop + static_cast<int>(i / 4),
+            line.substr(0, 21), console::colour::grey);
+    }
+    textIn(frame, area, area.height - 1,
+        "W/S: select  E: use/equip  R: equip off hand  X: drop  1-7: unequip  I/Esc: close", console::colour::darkGrey);
 }
 
 // The merchant's shop, in place of the map view: the buy list (the merchant's stock) or the sell
@@ -253,7 +262,7 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
     }
     else if (snapshot.mode == GameMode::Combat) {
         textIn(frame, area, area.height - 4, "WASD: step / bump to attack", label);
-        textIn(frame, area, area.height - 3, "F: attack  Space: end turn", label);
+        textIn(frame, area, area.height - 3, "F: attack B: off hand Spc: end", label);
         textIn(frame, area, area.height - 2, "G: pick up  I: inventory", label);
         textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }

@@ -3,34 +3,39 @@
     {
       "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],
       "startingGear": {
-        "weapon": { "name": "Longsword", "damage": "1d8", "ability": "str" },
-        "armour": { "name": "Chain mail", "baseArmourClass": 16, "maxDexterityBonus": 0 },
-        "shield": { "name": "Shield", "armourClassBonus": 2 },
-        "items": ["Light crossbow", "Crossbow bolts (20)", "Dungeoneer's pack"]
+        "equip": ["longsword", "chain-mail", "shield"],
+        "items": [
+          { "item": "light-crossbow" }, { "item": "crossbow-bolt", "quantity": 20 },
+          { "item": "dungeoneers-pack" }
+        ]
       }
     },
     {
       "id": "rogue", "name": "Rogue", "hitDie": 8, "savingThrows": ["dex", "int"],
       "startingGear": {
-        "weapon": { "name": "Rapier", "damage": "1d8", "ability": "dex" },
-        "armour": { "name": "Leather armour", "baseArmourClass": 11 },
-        "items": ["Shortbow", "Arrows (20)", "Dagger", "Dagger", "Thieves' tools", "Burglar's pack"]
+        "equip": ["rapier", "leather-armour"],
+        "items": [
+          { "item": "shortbow" }, { "item": "arrow", "quantity": 20 },
+          { "item": "dagger" }, { "item": "dagger" },
+          { "item": "thieves-tools" }, { "item": "burglars-pack" }
+        ]
       }
     },
     {
       "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": ["int", "wis"],
       "startingGear": {
-        "weapon": { "name": "Quarterstaff", "damage": "1d6", "ability": "str" },
-        "items": ["Spellbook", "Arcane focus", "Scholar's pack"]
+        "equip": ["quarterstaff"],
+        "items": [ { "item": "spellbook" }, { "item": "arcane-focus" }, { "item": "scholars-pack" } ]
       }
     },
     {
       "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],
       "startingGear": {
-        "weapon": { "name": "Mace", "damage": "1d6", "ability": "str" },
-        "armour": { "name": "Scale mail", "baseArmourClass": 14, "maxDexterityBonus": 2 },
-        "shield": { "name": "Shield", "armourClassBonus": 2 },
-        "items": ["Light crossbow", "Crossbow bolts (20)", "Holy symbol", "Priest's pack"]
+        "equip": ["mace", "scale-mail", "shield"],
+        "items": [
+          { "item": "light-crossbow" }, { "item": "crossbow-bolt", "quantity": 20 },
+          { "item": "holy-symbol" }, { "item": "priests-pack" }
+        ]
       }
     }
   ]

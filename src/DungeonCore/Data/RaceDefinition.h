@@ -14,6 +14,7 @@ struct RaceDefinition {
     // Added to the rolled scores (abilities the race doesn't raise are 0).
     AbilityScores abilityBonuses{0, 0, 0, 0, 0, 0};
     int speed = 30; // feet per turn; 5 ft = one square
+    bool small = false; // JSON "size": "small" (Halfling); Small creatures fumble heavy weapons
     RacialTrait trait;
 };
 

@@ -2,6 +2,7 @@
 
 #include "Combat/Encounter.h"
 #include "Combat/MonsterAi.h"
+#include "Combat/PlayerGear.h"
 #include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
 #include "Entities/PlayerCharacter.h"
@@ -102,7 +103,8 @@ public:
     // The player's combat numbers (abilities, proficiency, HP, AC, speed, weapon). A new game
     // starts with placeholderCharacter(); character creation and equipment replace it here.
     const PlayerCharacter& playerCharacter() const { return character_; }
-    // Also applies the character's racial trait (e.g. a larger reveal radius).
+    // Also applies the character's racial trait (e.g. a larger reveal radius) and recomputes its
+    // AC from its abilities and equipment (whose Items index this game's ContentSet::items).
     void setPlayerCharacter(const PlayerCharacter& character);
 
     // Builds the level-1 character `choice` describes (Entities/CharacterBuilder.h) from this
@@ -138,6 +140,19 @@ private:
     void handle(const PickUpCommand& command);
     void handle(const UseItemCommand& command);
     void handle(const DropItemCommand& command);
+    // Equipment (Game/GameEquipment.cpp).
+    void handle(const EquipCommand& command);
+    void handle(const UnequipCommand& command);
+    void handle(const DropEquippedCommand& command);
+    void handle(const OffHandAttackCommand& command);
+    // May the player change gear in `slot` now? Logs why not.
+    bool canChangeGear(EquipmentSlot slot);
+    // Recomputes the derived AC (Combat/PlayerGear.h) after the character or its gear changed.
+    void refreshArmourClass();
+    // The stats panel's equipment list: every slot, in order, with what is in it.
+    std::vector<EquippedItem> equipmentView() const;
+    // `character` wearing and wielding `characterClass`'s starting gear, with AC to match.
+    PlayerCharacter outfitted(PlayerCharacter character, const ClassDefinition& characterClass) const;
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
@@ -173,8 +188,13 @@ private:
     // Plays one monster's turn as its AI archetype plans it (Combat/MonsterAi.h). Returns true if
     // the monster fled out of the player's sight and so escapes the fight.
     bool takeMonsterTurn(Monster& monster);
-    // The player's weapon attack on `target`, paid from the action; kills and ends combat as needed.
-    void playerAttack(Monster& target);
+    // The player's weapon attack on `target` with the weapon in `hand`, paid from the action
+    // (main hand) or the bonus action (off hand); a ranged weapon uses up one ammo. Kills and
+    // ends combat as needed.
+    void playerAttack(Monster& target, Hand hand = Hand::Main);
+    // The monster an attack with `hand` goes at: `id` if given, else the nearest in reach
+    // (lowest id on a tie). nullptr, with a log line, when there is none.
+    Monster* attackTarget(std::optional<int> id, Hand hand);
     // Exploring, the player attacks `target` (by walking into it or with the attack command):
     // combat starts, and the attack is the player's first action.
     void attackFromExploration(Monster& target);
@@ -246,6 +266,7 @@ private:
     PlayerStats stats_ = placeholderPlayerStats(); // level, XP, gold, equipment (HP and AC come from character_)
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
+    bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;

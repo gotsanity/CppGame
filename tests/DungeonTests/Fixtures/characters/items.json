@@ -1,0 +1,22 @@
+{
+  "items": [
+    { "id": "longsword", "name": "Longsword", "glyph": ")", "kind": "weapon",
+      "weapon": { "damage": "1d8", "damageType": "slashing", "versatile": "1d10" } },
+    { "id": "rapier", "name": "Rapier", "glyph": ")", "kind": "weapon",
+      "weapon": { "damage": "1d8", "damageType": "piercing", "properties": ["finesse"] } },
+    { "id": "quarterstaff", "name": "Quarterstaff", "glyph": ")", "kind": "weapon",
+      "weapon": { "damage": "1d6", "versatile": "1d8" } },
+    { "id": "mace", "name": "Mace", "glyph": ")", "kind": "weapon", "weapon": { "damage": "1d6" } },
+    { "id": "leather-armour", "name": "Leather Armour", "glyph": "[", "kind": "armour",
+      "armour": { "category": "light", "baseArmourClass": 11 } },
+    { "id": "scale-mail", "name": "Scale Mail", "glyph": "[", "kind": "armour",
+      "armour": { "category": "medium", "baseArmourClass": 14 } },
+    { "id": "chain-mail", "name": "Chain Mail", "glyph": "[", "kind": "armour",
+      "armour": { "category": "heavy", "baseArmourClass": 16 } },
+    { "id": "shield", "name": "Shield", "glyph": "[", "kind": "shield" },
+    { "id": "dungeoneers-pack", "name": "Dungeoneer's Pack", "glyph": "(", "kind": "misc" },
+    { "id": "thieves-tools", "name": "Thieves' Tools", "glyph": "(", "kind": "misc" },
+    { "id": "spellbook", "name": "Spellbook", "glyph": "?", "kind": "misc" },
+    { "id": "holy-symbol", "name": "Holy Symbol", "glyph": "(", "kind": "misc" }
+  ]
+}
