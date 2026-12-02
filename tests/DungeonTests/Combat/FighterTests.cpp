@@ -2,11 +2,14 @@
 // Attack (level 5, more attacks at 11 and 20), Second Wind and Action Surge.
 
 #include "Support/ItemTestSupport.h"
+#include "Support/TestData.h"
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <memory>
+#include <utility>
 #include <optional>
 #include <string>
 #include <vector>
@@ -119,6 +122,45 @@ int linesContaining(const Game& game, const std::string& text)
     const std::vector<std::string>& lines = game.messages();
     return static_cast<int>(std::count_if(
         lines.begin(), lines.end(), [&](const std::string& line) { return line.find(text) != std::string::npos; }));
+}
+
+// A floor with no monsters on it (so resting is allowed), and the fighter at `level` on it with
+// `hitPoints` HP of 30.
+StagedFight quietFight(int level, int hitPoints = 30, StagedOptions options = withItems(fighterItems()))
+{
+    StagedMonster goblin{"goblin", 'g'};
+    StagedFight fight = makeStagedFight({
+        "######",
+        "#@...#",
+        "#...>#",
+        "######",
+    }, goblin.json(), std::move(options));
+    PlayerCharacter hero = fighter(level);
+    hero.hitPoints = hitPoints;
+    fight.game.setPlayerCharacter(hero);
+    return fight;
+}
+
+// The stats panel's resource called `name`, if it shows one.
+std::optional<LimitedResource> resourceShown(const Game& game, const std::string& name)
+{
+    for (const LimitedResource& resource : game.snapshot().stats.resources) {
+        if (resource.name == name) {
+            return resource;
+        }
+    }
+    return std::nullopt;
+}
+
+int usesShown(const Game& game, const std::string& name)
+{
+    const std::optional<LimitedResource> resource = resourceShown(game, name);
+    return resource ? resource->uses : -1;
+}
+
+int hitPoints(const Game& game)
+{
+    return game.snapshot().stats.hp;
 }
 
 // --- Fighting Style ----------------------------------------------------------------------------
@@ -393,6 +435,223 @@ TEST(ExtraAttack, EveryShotUsesAPieceOfAmmunition)
     EXPECT_EQ(linesContaining(fight.game, "You shoot the goblin"), 1);
     EXPECT_THAT(fight.game.messages(), Contains("You have no Arrow left for your Shortbow."));
     EXPECT_EQ(slotNamed(fight.game.snapshot(), "Arrow"), nullptr);
+}
+
+// --- Second Wind -------------------------------------------------------------------------------
+
+TEST(SecondWind, OnYourTurnABonusActionHealsOneD10PlusFighterLevel)
+{
+    StagedFight fight = fighterFight(3);
+    PlayerCharacter hero = fight.game.playerCharacter();
+    hero.hitPoints = 10;
+    fight.game.setPlayerCharacter(hero);
+    startFight(fight);
+
+    fight.dice.forceDie(10, 6);
+    fight.game.submit(SecondWindCommand{});
+
+    EXPECT_EQ(hitPoints(fight.game), 10 + 9);
+    EXPECT_THAT(fight.game.messages(), Contains("Second Wind: you regain 9 HP (1d10+3: 6 + 3)."));
+    EXPECT_FALSE(fight.game.snapshot().combat->bonusActionAvailable);
+    EXPECT_TRUE(fight.game.snapshot().combat->actionAvailable);
+    EXPECT_EQ(usesShown(fight.game, "Second Wind"), 0);
+}
+
+TEST(SecondWind, TheStatsPanelShowsOneUsePerShortRest)
+{
+    StagedFight fight = quietFight(1);
+    const std::optional<LimitedResource> secondWind = resourceShown(fight.game, "Second Wind");
+
+    ASSERT_TRUE(secondWind);
+    EXPECT_EQ(secondWind->uses, 1);
+    EXPECT_EQ(secondWind->maximum, 1);
+    EXPECT_EQ(secondWind->recharge, Recharge::ShortRest);
+}
+
+TEST(SecondWind, NeverHealsPastMaximumHitPoints)
+{
+    StagedFight fight = quietFight(1, 28);
+
+    fight.dice.forceDie(10, 8);
+    fight.game.submit(SecondWindCommand{});
+
+    EXPECT_EQ(hitPoints(fight.game), 30);
+    EXPECT_THAT(fight.game.messages(), Contains("Second Wind: you regain 2 HP (1d10+1: 8 + 1)."));
+}
+
+TEST(SecondWind, OnceUsedItIsRefusedUntilAShortRestRechargesIt)
+{
+    StagedFight fight = quietFight(1, 5);
+    fight.game.submit(SecondWindCommand{});
+    const int afterFirst = hitPoints(fight.game);
+
+    fight.game.submit(SecondWindCommand{});
+    EXPECT_EQ(hitPoints(fight.game), afterFirst);
+    EXPECT_THAT(fight.game.messages(), Contains("You have no Second Wind left. Rest to recover it."));
+
+    fight.game.submit(ShortRestCommand{0});
+    EXPECT_EQ(usesShown(fight.game, "Second Wind"), 1);
+}
+
+TEST(SecondWind, AtFullHealthItIsNotWasted)
+{
+    StagedFight fight = quietFight(1);
+    fight.game.submit(SecondWindCommand{});
+
+    EXPECT_EQ(usesShown(fight.game, "Second Wind"), 1);
+    EXPECT_THAT(fight.game.messages(), Contains("You are already at full health."));
+}
+
+TEST(SecondWind, InCombatItNeedsYourBonusAction)
+{
+    StagedFight fight = fighterFight(1);
+    startFight(fight);
+    fight.game.submit(SecondWindCommand{}); // at full health: refused, nothing spent
+    PlayerCharacter hero = fight.game.playerCharacter();
+    hero.hitPoints = 10;
+    fight.game.setPlayerCharacter(hero);
+    fight.game.submit(SecondWindCommand{});
+    hero = fight.game.playerCharacter();
+    hero.resources.restore("second_wind", 1); // as if it had two uses
+    hero.hitPoints = 10;
+    fight.game.setPlayerCharacter(hero);
+
+    fight.game.submit(SecondWindCommand{});
+
+    EXPECT_EQ(hitPoints(fight.game), 10);
+    EXPECT_THAT(fight.game.messages(), Contains("You have already used your bonus action this turn."));
+    EXPECT_EQ(usesShown(fight.game, "Second Wind"), 1);
+}
+
+TEST(SecondWind, OnlyCharactersWithTheFeatureHaveIt)
+{
+    StagedFight fight = quietFight(1);
+    fight.game.setPlayerCharacter(testHero());
+    fight.game.submit(SecondWindCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains("You don't have Second Wind."));
+}
+
+// --- Action Surge ------------------------------------------------------------------------------
+
+TEST(ActionSurge, GivesAnotherActionOnYourTurn)
+{
+    StagedFight fight = fighterFight(2);
+    startFight(fight);
+    fight.game.submit(AttackCommand{});
+    ASSERT_FALSE(fight.game.snapshot().combat->actionAvailable);
+
+    fight.game.submit(ActionSurgeCommand{});
+
+    EXPECT_TRUE(fight.game.snapshot().combat->actionAvailable);
+    EXPECT_THAT(fight.game.messages(), Contains("Action Surge! You take an extra action."));
+    fight.game.submit(AttackCommand{});
+    EXPECT_EQ(linesContaining(fight.game, "You attack the goblin"), 2);
+    EXPECT_EQ(usesShown(fight.game, "Action Surge"), 0);
+}
+
+TEST(ActionSurge, WithExtraAttackTheSurgedActionAttacksTwiceToo)
+{
+    StagedFight fight = fighterFight(5);
+    startFight(fight);
+    fight.game.submit(ActionSurgeCommand{});
+    fight.game.submit(AttackCommand{});
+    fight.game.submit(AttackCommand{});
+
+    EXPECT_EQ(linesContaining(fight.game, "You attack the goblin"), 4);
+}
+
+TEST(ActionSurge, OnlyOncePerTurnEvenWithTwoUses)
+{
+    StagedFight fight = fighterFight(17);
+    ASSERT_EQ(resourceShown(fight.game, "Action Surge")->maximum, 2);
+    startFight(fight);
+
+    fight.game.submit(ActionSurgeCommand{});
+    fight.game.submit(ActionSurgeCommand{});
+
+    EXPECT_EQ(usesShown(fight.game, "Action Surge"), 1);
+    EXPECT_THAT(fight.game.messages(), Contains("You have already used Action Surge this turn."));
+}
+
+TEST(ActionSurge, OnlyWorksOnYourTurnInAFight)
+{
+    StagedFight fight = quietFight(2);
+    fight.game.submit(ActionSurgeCommand{});
+
+    EXPECT_EQ(usesShown(fight.game, "Action Surge"), 1);
+    EXPECT_THAT(fight.game.messages(), Contains("Action Surge only works on your turn in a fight."));
+}
+
+TEST(ActionSurge, RechargesOnAShortRest)
+{
+    StagedFight fight = fighterFight(2, 1);
+    startFight(fight);
+    fight.game.submit(ActionSurgeCommand{});
+    fight.dice.forceD20(15);
+    fight.game.submit(AttackCommand{}); // kills the goblin: the fight is over
+    ASSERT_EQ(fight.game.snapshot().mode, GameMode::Exploration);
+    ASSERT_EQ(usesShown(fight.game, "Action Surge"), 0);
+
+    fight.game.submit(ShortRestCommand{0});
+
+    EXPECT_EQ(usesShown(fight.game, "Action Surge"), 1);
+}
+
+TEST(ActionSurge, WithoutUsesLeftItIsRefused)
+{
+    StagedFight fight = fighterFight(2);
+    PlayerCharacter hero = fight.game.playerCharacter();
+    hero.resources.spend("action_surge");
+    fight.game.setPlayerCharacter(hero);
+    startFight(fight);
+
+    fight.game.submit(ActionSurgeCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains("You have no Action Surge left. Rest to recover it."));
+}
+
+// --- Gaining the features ----------------------------------------------------------------------
+
+TEST(FighterFeatures, LevellingUpIntoActionSurgeAddsItsUseToTheStatsPanel)
+{
+    StagedOptions options = withItems(fighterItems());
+    options.extraFiles.emplace("levelling.json", fixtureFile("levelling", "levelling.json"));
+    options.extraFiles.emplace("classes.json", fixtureFile("levelling", "classes.json"));
+    StagedFight fight = quietFight(1, 30, options);
+    ASSERT_FALSE(resourceShown(fight.game, "Action Surge"));
+
+    fight.game.gainExperience(300);
+
+    ASSERT_EQ(fight.game.snapshot().stats.level, 2);
+    EXPECT_EQ(usesShown(fight.game, "Action Surge"), 1);
+}
+
+TEST(FighterFeatures, ANewFighterFromTheShippedDataStartsWithFightingStyleAndSecondWind)
+{
+    Game game{std::make_unique<SeededRandom>(7), loadContentDirectory(shippedGameDataDirectory()),
+        CharacterChoice{AbilityScores{15, 12, 14, 10, 13, 8}, "fighter", "human"}};
+
+    EXPECT_TRUE(game.snapshot().stats.choosingFightingStyle);
+    EXPECT_EQ(usesShown(game, "Second Wind"), 1);
+    EXPECT_FALSE(resourceShown(game, "Action Surge"));
+}
+
+TEST(FighterFeatures, TheShippedFighterGainsActionSurgeAtTwoAndExtraAttackAtFive)
+{
+    const ContentSet content = loadContentDirectory(shippedGameDataDirectory());
+    const auto fighterClass = std::find_if(content.classes.begin(), content.classes.end(),
+        [](const ClassDefinition& definition) { return definition.id == "fighter"; });
+    ASSERT_NE(fighterClass, content.classes.end());
+    std::vector<std::pair<int, std::string>> features;
+    for (const ClassFeature& feature : fighterClass->features) {
+        features.emplace_back(feature.level, feature.id);
+    }
+
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{1, "fighting_style"}));
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{1, "second_wind"}));
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{2, "action_surge"}));
+    EXPECT_THAT(features, Contains(std::pair<int, std::string>{5, "extra_attack"}));
 }
 
 } // namespace

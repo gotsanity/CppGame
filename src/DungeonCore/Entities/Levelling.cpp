@@ -1,5 +1,7 @@
 #include "Entities/Levelling.h"
 
+#include "Entities/FighterFeatures.h"
+
 #include "Entities/CharacterBuilder.h"
 
 #include <algorithm>
@@ -107,6 +109,7 @@ LevelUpGains gainLevel(PlayerCharacter& character, const LevellingTable& table, 
             }
         }
     }
+    grantFighterResources(character); // new features' uses, and uses that grow with level
     return gains;
 }
 

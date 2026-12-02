@@ -123,6 +123,8 @@ private:
     void fillLevellingStats(PlayerStats& stats) const;
     // Fighter features (Game/GameFighter.cpp).
     void handle(const ChooseFightingStyleCommand& command);
+    void handle(const SecondWindCommand& command);
+    void handle(const ActionSurgeCommand& command);
     void fillFighterStats(PlayerStats& stats) const;
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
@@ -159,6 +161,12 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Rests (Entities/Rest.h): the orchestration is in GameRest.cpp.
+    void handle(const ShortRestCommand& command);
+    // Why a short rest isn't allowed now, or nullopt if it is.
+    std::optional<std::string> shortRestRefusal() const;
+    // Descending: the automatic long rest.
+    void takeLongRest();
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -276,6 +284,7 @@ private:
     std::vector<FloorItem> floorItems_; // on the current floor; cleared by enterFloor
     int nextFloorItemId_ = 1;
     std::optional<Merchant> merchant_; // on the current floor; replaced by enterFloor
+    bool shortRestTaken_ = false;      // this floor's short rest is used; enterFloor resets it
 };
 
 } // namespace dungeon

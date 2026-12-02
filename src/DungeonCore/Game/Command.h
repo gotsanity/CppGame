@@ -119,12 +119,30 @@ struct SellCommand {
 // Merchant mode: stop trading and go back to exploring.
 struct LeaveMerchantCommand {};
 
+// Exploring: take this floor's short rest, spending up to `hitDice` hit dice one at a time (each
+// heals d<class hit die> + CON modifier, at least 0); without a number, dice are spent until HP is
+// full or none are left. Spending none still rests (short-rest resources recharge). Refused (with
+// a log line) while any monster is aware of you, outside exploration, or if this floor's rest
+// has been taken. One per floor; descending (a long rest) gives a new one.
+struct ShortRestCommand {
+    std::optional<int> hitDice;
+};
+
 // Fighter: adopt Fighting Style `styleId` (Entities/FightingStyle.h: "archery", "defense",
 // "dueling", "great_weapon"). A one-time choice for characters with the Fighting Style feature
 // (PlayerStats::choosingFightingStyle); refused with a log line otherwise. Free, at any time.
 struct ChooseFightingStyleCommand {
     std::string styleId;
 };
+
+// Fighter: Second Wind heals 1d10 + fighter level (1 use per short rest). In combat it takes your
+// bonus action, on your turn; exploring, it is free. Refused with a log line without the feature,
+// with no use left, or at full health.
+struct SecondWindCommand {};
+
+// Fighter: Action Surge gives one extra action this turn (1 use per short rest, 2 from level 17;
+// at most once a turn). Combat, on your turn only.
+struct ActionSurgeCommand {};
 
 using Command = std::variant<
     MoveCommand,
@@ -147,6 +165,9 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
-    ChooseFightingStyleCommand>;
+    ShortRestCommand,
+    ChooseFightingStyleCommand,
+    SecondWindCommand,
+    ActionSurgeCommand>;
 
 } // namespace dungeon

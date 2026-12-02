@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Abilities.h"
+#include "Entities/LimitedResource.h"
 
 #include <string>
 #include <vector>
@@ -42,6 +43,10 @@ struct PlayerStats {
     int pendingAbilityPoints = 0;
     int pendingAbilityImprovements = 0;
     std::vector<std::string> features; // class features gained, by name
+    // Rests: the limited-use resources (Second Wind, spell slots, ...) with uses left, and
+    // whether this floor's short rest is still to be taken.
+    std::vector<LimitedResource> resources;
+    bool shortRestAvailable = true;
     // Fighter: the chosen Fighting Style's name ("" if none), and whether one is still to choose.
     std::string fightingStyle;
     bool choosingFightingStyle = false;

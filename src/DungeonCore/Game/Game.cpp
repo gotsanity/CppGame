@@ -1,5 +1,7 @@
 #include "Game/Game.h"
 
+#include "Entities/FighterFeatures.h"
+
 #include "Core/SeededRandom.h"
 #include "Entities/MonsterPlacement.h"
 #include "World/FloorGeneratorSelection.h"
@@ -88,6 +90,7 @@ void Game::enterFloor(int depth)
     player_ = generated.start;
     depth_ = depth;
     floorItems_.clear(); // items left on the floor go with it
+    shortRestTaken_ = false; // every floor has its own short rest
     revealAroundPlayer();
     placeMerchantOnFloor(seed, generated.start, generated.downStair);
     placeMonstersOnFloor(seed);
@@ -218,6 +221,7 @@ void Game::advanceOneTick()
 void Game::setPlayerCharacter(const PlayerCharacter& character)
 {
     character_ = character;
+    grantFighterResources(character_); // a hand-built character gets its features' uses too
     refreshArmourClass();
     if (character_.trait.revealRadius) {
         setPlayerRevealRadius(*character_.trait.revealRadius);
@@ -269,6 +273,8 @@ Snapshot Game::snapshot() const
     stats.proficiencyBonus = character_.proficiencyBonus;
     stats.level = character_.level;
     fillLevellingStats(stats); // XP, hit dice, pending improvements (GameLevelling.cpp)
+    stats.resources = character_.resources.all();
+    stats.shortRestAvailable = !shortRestTaken_;
     fillFighterStats(stats);   // fighting style, Second Wind / Action Surge uses (GameFighter.cpp)
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
@@ -337,6 +343,7 @@ void Game::handle(const DescendCommand&)
         log_.add("There is no way down here.");
         return;
     }
+    takeLongRest(); // the way down is a long rest (GameRest.cpp), logged before the arrival
     enterFloor(depth_ + 1);
     log_.add("You descend to depth " + std::to_string(depth_) + ".");
 }
