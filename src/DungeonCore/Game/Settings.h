@@ -12,6 +12,28 @@ struct MillisecondRange {
     int max = 0;
 };
 
+// How monsters fight (config.json "monsterAi"; Combat/MonsterAi.h).
+struct MonsterAiSettings {
+    // Skirmishers and casters back away until the player is at least this many squares off.
+    int keepDistance = 4;
+    // A cowardly monster flees once its HP is below this percentage of its maximum.
+    int fleeBelowPercent = 25;
+};
+
+// How depth makes monsters harder (config.json "monsterScaling").
+struct MonsterScalingSettings {
+    // A floor at depth d spawns monsters with CR <= d / depthsPerChallengeRating (at least 1/8).
+    int depthsPerChallengeRating = 2;
+    // Every `boostEveryFloors` floors below the first, monsters get one more boost of these.
+    int boostEveryFloors = 3;
+    int hitPointsPerBoost = 5;
+    int toHitPerBoost = 1;
+    int armourClassPerBoost = 1;
+
+    // How many boosts a monster on a floor at `depth` gets: 0 on depths 1..N, 1 on N+1..2N, ...
+    constexpr int boostsAt(int depth) const { return std::max(0, depth - 1) / boostEveryFloors; }
+};
+
 // Timing and tuning values. The defaults are the shipped tuning; data/config.json fills this
 // struct (Data/ContentLoader.cpp), so every field must keep a sensible default.
 struct Settings {
@@ -29,6 +51,10 @@ struct Settings {
     // Outside rooms (corridors, caves) the player reveals every square within this many squares
     // (Euclidean). A character may override it (Elf Keen Senses: 5); see Game::setPlayerRevealRadius.
     int revealRadius = 3;
+
+    // Monster behaviour and depth scaling.
+    MonsterAiSettings monsterAi;
+    MonsterScalingSettings monsterScaling;
 
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;

@@ -22,6 +22,8 @@ struct AttackProfile {
 AttackProfile weaponAttack(const PlayerCharacter& character);
 // A monster's attack, straight from its stat block.
 AttackProfile monsterAttack(const MonsterDefinition& definition);
+// Any one monster attack (melee, ranged or spell), straight from its stat block.
+AttackProfile attackProfile(const MonsterAttack& attack);
 
 // How one attack roll went (5e): a natural 20 always hits and is critical (damage dice doubled),
 // a natural 1 always misses, otherwise d20 + bonus >= AC hits. Damage is only rolled on a hit,

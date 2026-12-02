@@ -115,6 +115,18 @@ std::string JsonFields::requiredString(std::string_view key) const
     return text;
 }
 
+std::string JsonFields::requiredStringOrInt(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (value.is_number_integer()) {
+        return value.dump();
+    }
+    if (!value.is_string()) {
+        fail(key, "expected a string or an integer, got " + describeType(value));
+    }
+    return requiredString(key);
+}
+
 char JsonFields::requiredChar(std::string_view key) const
 {
     const nlohmann::json& value = required(key);

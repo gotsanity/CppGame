@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/Encounter.h"
+#include "Combat/MonsterAi.h"
 #include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
 #include "Entities/PlayerCharacter.h"
@@ -142,7 +143,9 @@ private:
     // again (or the fight or the player is over).
     void endTurn();
     void runMonsterTurns();
-    void takeMonsterTurn(Monster& monster);
+    // Plays one monster's turn as its AI archetype plans it (Combat/MonsterAi.h). Returns true if
+    // the monster fled out of the player's sight and so escapes the fight.
+    bool takeMonsterTurn(Monster& monster);
     // The player's weapon attack on `target`, paid from the action; kills and ends combat as needed.
     void playerAttack(Monster& target);
     // Exploring, the player attacks `target` (by walking into it or with the attack command):
@@ -153,7 +156,13 @@ private:
     void checkSurprise(Monster& target);
     // Has this monster had a turn in the current fight yet? (False outside a fight.)
     bool hasActedThisFight(int monsterId) const;
-    void monsterAttack(const Monster& attacker);
+    void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Ends combat if no aware monster is left. Returns true if it did.
+    bool endCombatIfNoHostiles();
+    int armourClassOf(const Monster& monster) const;
+    // Creates a monster of `definition` on `position` with the current depth's stat boost; its
+    // wander timer draws from `wanderRandom`. Returns its id.
+    int spawnMonster(std::size_t definition, Position position, RandomSource& wanderRandom);
     bool isPlayersTurn() const;
     void combatStep(Direction direction);
     Monster* monsterAt(Position position);
