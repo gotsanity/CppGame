@@ -30,8 +30,9 @@ Position randomWalkablePosition(const Floor& floor, RandomSource& random)
 
 } // namespace
 
-Game::Game(std::unique_ptr<RandomSource> random)
+Game::Game(std::unique_ptr<RandomSource> random, GameOptions options)
     : random_{std::move(random)}
+    , content_{std::move(options.content)}
     , floor_{makeStarterRoom()}
     , player_{randomWalkablePosition(floor_, *random_)}
 {
