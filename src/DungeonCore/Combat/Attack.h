@@ -15,6 +15,8 @@ namespace dungeon {
 struct AttackProfile {
     int attackBonus = 0;
     DiceExpression damage;
+    // Halfling Lucky: a natural 1 is rerolled once and the new roll used.
+    bool rerollNaturalOnes = false;
 };
 
 // The player's attack with their weapon: d20 + the weapon's ability modifier + proficiency to
@@ -29,7 +31,8 @@ AttackProfile attackProfile(const MonsterAttack& attack);
 // a natural 1 always misses, otherwise d20 + bonus >= AC hits. Damage is only rolled on a hit,
 // and is never below 0.
 struct AttackResult {
-    int natural = 0;
+    bool rerolledNaturalOne = false; // the first d20 was a 1 and was rerolled (Lucky)
+    int natural = 0;                 // the d20 that counts
     int attackBonus = 0;
     int total = 0;
     int targetArmourClass = 0;
