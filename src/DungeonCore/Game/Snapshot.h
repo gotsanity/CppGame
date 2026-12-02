@@ -46,6 +46,23 @@ struct InventorySlotView {
     bool equippable = false; // EquipCommand can wear or wield it
 };
 
+// One thing the merchant sells.
+struct ShopOfferView {
+    std::string name;
+    char glyph = '?';
+    ItemKind kind = ItemKind::Misc;
+    int quantity = 1; // how many the merchant has left
+    int price = 0;    // gold for one
+};
+
+// The merchant's shop, while trading (Merchant mode).
+struct ShopView {
+    std::vector<ShopOfferView> offers; // BuyCommand::offer indexes this
+    // What the merchant pays for one of each inventory slot's item (parallel to Snapshot::inventory);
+    // 0 means it won't buy it.
+    std::vector<int> sellPrices;
+};
+
 // One place in the initiative order.
 struct InitiativeView {
     int id = playerCombatant; // playerCombatant (0) for the player, else the monster's MonsterView::id
@@ -86,6 +103,10 @@ struct Snapshot {
     std::vector<FloorItemView> items;
     // The player's pack, slot by slot (at most Inventory::capacity slots).
     std::vector<InventorySlotView> inventory;
+    // Where the merchant stands, if there is one on this floor and its square is revealed.
+    std::optional<Position> merchant;
+    // Set only in Merchant mode.
+    std::optional<ShopView> shop;
 };
 
 } // namespace dungeon

@@ -72,6 +72,12 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
             frame.put(area.left + square.x, area.top + square.y, static_cast<wchar_t>(monster.glyph), console::colour::red);
         }
     }
+    if (snapshot.merchant) {
+        const Position square = view.toScreen(*snapshot.merchant);
+        if (square.x >= 0 && square.y >= 0 && square.x < area.width && square.y < area.height) {
+            frame.put(area.left + square.x, area.top + square.y, L'M', console::colour::cyan);
+        }
+    }
     const Position player = view.toScreen(snapshot.playerPosition);
     frame.put(area.left + player.x, area.top + player.y, L'@', console::colour::yellow);
 }
@@ -103,6 +109,43 @@ void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const
     }
     textIn(frame, area, area.height - 1,
         "W/S: select  E: use/equip  R: equip off hand  X: drop  1-7: unequip  I/Esc: close", console::colour::darkGrey);
+}
+
+// The merchant's shop, in place of the map view: the buy list (the merchant's stock) or the sell
+// list (your pack, at what the merchant pays), the cursor's line highlighted.
+void drawShop(console::ScreenBuffer& frame, const Snapshot& snapshot, const ShopScreen& screen)
+{
+    const ScreenRect& area = layout::map;
+    const ShopView& shop = *snapshot.shop;
+    textIn(frame, area, 1, std::string{screen.selling ? "Merchant - selling" : "Merchant - buying"} + "   (your gold: "
+        + std::to_string(snapshot.stats.gold) + ")", console::colour::white);
+    std::vector<std::string> lines;
+    if (screen.selling) {
+        for (std::size_t i = 0; i < snapshot.inventory.size(); ++i) {
+            const InventorySlotView& slot = snapshot.inventory[i];
+            const int price = i < shop.sellPrices.size() ? shop.sellPrices[i] : 0;
+            lines.push_back(std::string(1, slot.glyph) + " " + slot.name + (slot.quantity > 1 ? " x" + std::to_string(slot.quantity) : "")
+                + "  -  " + (price > 0 ? std::to_string(price) + " gold" : "not wanted"));
+        }
+    }
+    else {
+        for (const ShopOfferView& offer : shop.offers) {
+            lines.push_back(std::string(1, offer.glyph) + " " + offer.name + " (" + std::to_string(offer.quantity) + " left)  -  "
+                + std::to_string(offer.price) + " gold");
+        }
+    }
+    if (lines.empty()) {
+        textIn(frame, area, 3, screen.selling ? "You have nothing to sell." : "The merchant has nothing left to sell.",
+            console::colour::darkGrey);
+    }
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const bool selected = static_cast<int>(i) == screen.cursor;
+        textIn(frame, area, 3 + static_cast<int>(i), lines[i], selected ? console::colour::highlight : console::colour::white);
+    }
+    textIn(frame, area, area.height - 1,
+        std::string{"W/S: select  A/D: "} + (screen.selling ? "buy list" : "sell list") + "  E: "
+            + (screen.selling ? "sell" : "buy") + "  Esc: leave",
+        console::colour::darkGrey);
 }
 
 // The "Combat!" notice, centred on the top row of the map view while combat lasts.
@@ -174,6 +217,10 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
         textIn(frame, area, area.height - 2, "PAUSED", console::colour::yellow);
         textIn(frame, area, area.height - 1, "P: resume  Esc: quit", label);
     }
+    else if (snapshot.mode == GameMode::Merchant) {
+        textIn(frame, area, area.height - 2, "Trading with the merchant", label);
+        textIn(frame, area, area.height - 1, "Esc: leave", label);
+    }
     else if (snapshot.mode == GameMode::Combat) {
         textIn(frame, area, area.height - 4, "WASD: step / bump to attack", label);
         textIn(frame, area, area.height - 3, "F: attack B: off hand Spc: end", label);
@@ -219,14 +266,17 @@ void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, con
 } // namespace
 
 void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages,
-    const InventoryScreen& inventory)
+    const InventoryScreen& inventory, const ShopScreen& shop)
 {
     frame.clear();
     if (snapshot.mode == GameMode::Dead) {
         drawDeathScreen(frame, snapshot, messages);
         return;
     }
-    if (inventory.open) {
+    if (snapshot.mode == GameMode::Merchant && snapshot.shop) {
+        drawShop(frame, snapshot, shop);
+    }
+    else if (inventory.open) {
         drawInventory(frame, snapshot, inventory);
     }
     else {

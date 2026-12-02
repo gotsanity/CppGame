@@ -29,12 +29,17 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
 {
     std::vector<Command> commands;
     inventoryKeys_.clear();
+    shopKeys_.clear();
 
     // One-shot keys: a command on each press, nothing while held.
     const auto pressed = [](Key& key) { return wasPressed(key); };
 
     if (inventoryOpen_) {
         pollInventoryScreen(commands);
+        return commands;
+    }
+    if (shopOpen_) {
+        pollShopScreen(commands);
         return commands;
     }
     if (movementSuspended_) {
@@ -108,14 +113,41 @@ bool KeyboardInput::wasPressed(Key& key)
     return down && wasUp;
 }
 
-void KeyboardInput::pollInventoryScreen(std::vector<Command>& commands)
+void KeyboardInput::suspendMovement(std::vector<Command>& commands)
 {
     if (!movementSuspended_) {
-        // The screen takes over WASD: stop any held move first.
         movementSuspended_ = true;
         settlingSince_.reset();
         emitIfChanged(std::nullopt, commands);
     }
+}
+
+void KeyboardInput::pollShopScreen(std::vector<Command>& commands)
+{
+    suspendMovement(commands);
+    if (wasPressed(escape_)) {
+        shopKeys_.push_back(ShopKey::Leave);
+    }
+    if (wasPressed(wasd_[0])) {
+        shopKeys_.push_back(ShopKey::Up);
+    }
+    if (wasPressed(wasd_[2])) {
+        shopKeys_.push_back(ShopKey::Down);
+    }
+    // Two presses in one poll would cancel out, so either key switches once.
+    const bool left = wasPressed(wasd_[1]);
+    const bool right = wasPressed(wasd_[3]);
+    if (left || right) {
+        shopKeys_.push_back(ShopKey::SwitchList);
+    }
+    if (wasPressed(use_)) {
+        shopKeys_.push_back(ShopKey::Confirm);
+    }
+}
+
+void KeyboardInput::pollInventoryScreen(std::vector<Command>& commands)
+{
+    suspendMovement(commands); // the screen takes over WASD
     if (wasPressed(inventory_) || wasPressed(escape_)) {
         inventoryKeys_.push_back(InventoryKey::Toggle);
     }
