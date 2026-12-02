@@ -184,6 +184,9 @@ private:
     int addFloorItem(Position position, const Item& item, int gold = 0);
     std::vector<FloorItemView> floorItemViews() const;
     std::vector<InventorySlotView> inventoryView() const;
+    // Dead mode: the run as the graveyard records it; otherwise empty. Game writes no files: the
+    // executable passes this to the graveyard (Graveyard/GraveyardRecorder.h).
+    std::optional<RunRecord> finishedRun() const;
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;

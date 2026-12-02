@@ -4,6 +4,7 @@
 #include "Game/CharacterCreation.h"
 #include "Game/GameMode.h"
 #include "Game/PlayerStats.h"
+#include "Graveyard/RunRecord.h"
 #include "Items/ItemDefinition.h"
 #include "World/Floor.h"
 #include "World/Position.h"
@@ -85,6 +86,11 @@ struct Snapshot {
     std::vector<FloorItemView> items;
     // The player's pack, slot by slot (at most Inventory::capacity slots).
     std::vector<InventorySlotView> inventory;
+    // The seed the run was started from (show it: entering it starts a run on the same floors).
+    // Empty when the game's random source has no seed (scripted test dice).
+    std::optional<std::uint64_t> seed;
+    // Dead mode only: the finished run, as the graveyard records it (Graveyard/Graveyard.h).
+    std::optional<RunRecord> finishedRun;
 };
 
 } // namespace dungeon
