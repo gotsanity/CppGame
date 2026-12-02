@@ -152,6 +152,9 @@ struct StagedOptions {
     StagedLayout layout = StagedLayout::OneRoom;
     int monstersPerFloor = 0; // random monsters on every floor, besides those drawn on the map
     std::uint64_t seed = 42;
+    // More data files for the staged content (e.g. classes.json and races.json, to give the
+    // player a real character with Game::createCharacter).
+    ContentFiles extraFiles;
 };
 
 // Builds a Game drawing from `random` on the staged map (every floor, at every depth, is this
@@ -161,10 +164,10 @@ struct StagedOptions {
 inline Game makeStagedGameWith(std::unique_ptr<RandomSource> random, const std::vector<std::string>& rows,
     const std::string& monsterDefinitions, const StagedOptions& options = {})
 {
-    ContentSet content = loadContent(ContentFiles{
-        {"config.json", stagedConfigJson(options.monstersPerFloor)},
-        {"monsters.json", R"({ "monsters": [ )" + monsterDefinitions + " ] }"},
-    });
+    ContentFiles files = options.extraFiles;
+    files["config.json"] = stagedConfigJson(options.monstersPerFloor);
+    files["monsters.json"] = R"({ "monsters": [ )" + monsterDefinitions + " ] }";
+    ContentSet content = loadContent(files);
     std::vector<std::pair<std::string, char>> glyphs;
     for (const MonsterDefinition& definition : content.monsters) {
         glyphs.emplace_back(definition.id, definition.glyph);

@@ -6,6 +6,7 @@
 #include "Entities/PlayerCharacter.h"
 #include "Data/ContentSet.h"
 #include "Entities/Monster.h"
+#include "Game/CharacterCreation.h"
 #include "Game/Command.h"
 #include "Game/GameMode.h"
 #include "Game/MessageLog.h"
@@ -42,6 +43,13 @@ public:
     // shipped generators (nullptr keeps that choice).
     // For tests that stage exact geometry (see tests/DungeonTests/Support/StagedGame.h).
     Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator);
+    // A run whose character is made from `choice` (see createCharacter): no creation screens.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, const CharacterChoice& choice);
+    // A run that starts in character creation: the six ability scores are rolled at once (4d6
+    // drop lowest, STR to CHA), then ChooseClass/ChooseRace/ConfirmCharacter commands finish
+    // the character (see Snapshot::creation). Throws std::invalid_argument if the content has
+    // no classes or no races.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content, StartCharacterCreation);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -67,7 +75,13 @@ public:
     // The player's combat numbers (abilities, proficiency, HP, AC, speed, weapon). A new game
     // starts with placeholderCharacter(); character creation and equipment replace it here.
     const PlayerCharacter& playerCharacter() const { return character_; }
+    // Also applies the character's racial trait (e.g. a larger reveal radius).
     void setPlayerCharacter(const PlayerCharacter& character);
+
+    // Builds the level-1 character `choice` describes (Entities/CharacterBuilder.h) from this
+    // game's classes and races and makes it the player's; ends character creation if it is
+    // running. Throws std::invalid_argument for an unknown class or race id.
+    void createCharacter(const CharacterChoice& choice);
 
 private:
     void handle(const MoveCommand& command);
@@ -76,6 +90,16 @@ private:
     void handle(const DescendCommand& command);
     void handle(const AttackCommand& command);
     void handle(const EndTurnCommand& command);
+    void handle(const ChooseClassCommand& command);
+    void handle(const ChooseRaceCommand& command);
+    void handle(const ConfirmCharacterCommand& command);
+    // Character creation (Game/GameCharacter.cpp).
+    void updateCreationPreview();
+    const ClassDefinition* findClass(std::string_view id) const;
+    const RaceDefinition* findRace(std::string_view id) const;
+    // How close a monster must come to spot the player: its detection radius, less the
+    // player's trait detection range bonus (never below 0).
+    int detectionRadiusAgainstPlayer(const Monster& monster) const;
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
     // one, and puts the player on its start square. The one place floors are created. The new
@@ -137,6 +161,7 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     std::string killer_;                 // Dead mode: who killed the player
+    std::optional<CreationView> creation_; // CharacterCreation mode only
 };
 
 } // namespace dungeon

@@ -3,6 +3,7 @@
 #include "World/Direction.h"
 
 #include <optional>
+#include <string>
 #include <variant>
 
 namespace dungeon {
@@ -36,12 +37,26 @@ struct AttackCommand {
 // Combat, on your turn: end it, giving up whatever movement and actions are left.
 struct EndTurnCommand {};
 
+// Character creation: pick a class / race by id (CreationOption::id). Picking again changes it.
+struct ChooseClassCommand {
+    std::string classId;
+};
+struct ChooseRaceCommand {
+    std::string raceId;
+};
+// Character creation: accept the rolls and choices and start exploring. Refused (with a log
+// line) until both a class and a race are chosen.
+struct ConfirmCharacterCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
     PauseCommand,
     DescendCommand,
     AttackCommand,
-    EndTurnCommand>;
+    EndTurnCommand,
+    ChooseClassCommand,
+    ChooseRaceCommand,
+    ConfirmCharacterCommand>;
 
 } // namespace dungeon

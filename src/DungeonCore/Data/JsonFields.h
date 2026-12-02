@@ -39,6 +39,8 @@ public:
     DiceExpression requiredDice(std::string_view key) const;
     // An array whose every element is an object; element i is named "key[i]" in errors.
     std::vector<JsonFields> requiredObjectArray(std::string_view key) const;
+    // An array of non-empty strings (it may be empty); element i is named "key[i]" in errors.
+    std::vector<std::string> requiredStringArray(std::string_view key) const;
 
     // Reports an invalid value for `key` (e.g. a cross-field check like min <= max).
     [[noreturn]] void fail(std::string_view key, const std::string& problem) const;

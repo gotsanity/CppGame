@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Core/Abilities.h"
+
 #include <string>
 #include <vector>
 
@@ -22,6 +24,12 @@ struct PlayerStats {
     int depth = 1;
     int gold = 0;
     std::vector<EquippedItem> equipment;
+    // Who the character is (empty for the placeholder character).
+    std::string className; // e.g. "Fighter"
+    std::string raceName;  // e.g. "Elf"
+    std::string traitName; // the race's trait, e.g. "Keen Senses"
+    AbilityScores abilities; // racial bonuses included
+    int proficiencyBonus = 2;
 };
 
 // A level-1 adventurer on floor 1 with every equipment slot empty.

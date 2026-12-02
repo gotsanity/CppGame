@@ -56,7 +56,7 @@ void Game::checkDetection()
     }
     std::vector<int> spotted;
     for (Monster& monster : monsters_) {
-        if (!monster.aware && gridDistance(monster.position, player_) <= definitionOf(monster).detectionRadius
+        if (!monster.aware && gridDistance(monster.position, player_) <= detectionRadiusAgainstPlayer(monster)
             && hasLineOfSight(floor_, monster.position, player_)) {
             monster.aware = true;
             spotted.push_back(monster.id);

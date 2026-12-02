@@ -39,6 +39,14 @@ inline Game makeGameFromFixture(std::string_view name, std::uint64_t seed = 42)
     return Game{std::make_unique<SeededRandom>(seed), loadContentDirectory(fixtureDirectory(name))};
 }
 
+// Builds a seeded Game whose character is made from `choice` (scores as rolled, class id, race id)
+// using the classes and races of fixture `fixture`, skipping character creation.
+inline Game makeGameWithCharacter(const CharacterChoice& choice, std::string_view fixture = "characters",
+    std::uint64_t seed = 42)
+{
+    return Game{std::make_unique<SeededRandom>(seed), loadContentDirectory(fixtureDirectory(fixture)), choice};
+}
+
 // Sends the same move `times` times.
 inline void moveRepeatedly(Game& game, Direction direction, int times)
 {

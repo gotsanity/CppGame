@@ -151,6 +151,27 @@ std::vector<JsonFields> JsonFields::requiredObjectArray(std::string_view key) co
     return elements;
 }
 
+std::vector<std::string> JsonFields::requiredStringArray(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_array()) {
+        fail(key, "expected an array, got " + describeType(value));
+    }
+    std::vector<std::string> elements;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const std::string element = std::string{key} + "[" + std::to_string(i) + "]";
+        if (!value[i].is_string()) {
+            fail(element, "expected a string, got " + describeType(value[i]));
+        }
+        std::string text = value[i].get<std::string>();
+        if (text.empty()) {
+            fail(element, "must not be empty");
+        }
+        elements.push_back(std::move(text));
+    }
+    return elements;
+}
+
 void JsonFields::fail(std::string_view key, const std::string& problem) const
 {
     throw ContentError{file_, pathOf(key), problem};

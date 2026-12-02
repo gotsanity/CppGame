@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Combat/Encounter.h"
+#include "Game/CharacterCreation.h"
 #include "Game/GameMode.h"
 #include "Game/PlayerStats.h"
 #include "World/Floor.h"
@@ -58,6 +59,8 @@ struct Snapshot {
     std::optional<CombatView> combat;
     // Dead mode: what killed the player ("goblin"); empty while alive.
     std::string killer;
+    // Set only in CharacterCreation mode: the rolls, the choices and the resulting character.
+    std::optional<CreationView> creation;
 };
 
 } // namespace dungeon
