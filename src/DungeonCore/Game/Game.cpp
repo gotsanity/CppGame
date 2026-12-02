@@ -269,6 +269,7 @@ Snapshot Game::snapshot() const
     stats.proficiencyBonus = character_.proficiencyBonus;
     stats.level = character_.level;
     fillLevellingStats(stats); // XP, hit dice, pending improvements (GameLevelling.cpp)
+    fillFighterStats(stats);   // fighting style, Second Wind / Action Surge uses (GameFighter.cpp)
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {

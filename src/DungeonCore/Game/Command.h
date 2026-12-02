@@ -119,6 +119,13 @@ struct SellCommand {
 // Merchant mode: stop trading and go back to exploring.
 struct LeaveMerchantCommand {};
 
+// Fighter: adopt Fighting Style `styleId` (Entities/FightingStyle.h: "archery", "defense",
+// "dueling", "great_weapon"). A one-time choice for characters with the Fighting Style feature
+// (PlayerStats::choosingFightingStyle); refused with a log line otherwise. Free, at any time.
+struct ChooseFightingStyleCommand {
+    std::string styleId;
+};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -139,6 +146,7 @@ using Command = std::variant<
     ImproveAbilitiesCommand,
     BuyCommand,
     SellCommand,
-    LeaveMerchantCommand>;
+    LeaveMerchantCommand,
+    ChooseFightingStyleCommand>;
 
 } // namespace dungeon
