@@ -62,7 +62,7 @@ void Game::advanceOneTick()
 
 Snapshot Game::snapshot() const
 {
-    return Snapshot{floor_, player_, tick_, paused_};
+    return Snapshot{floor_, player_, tick_, stats_, paused_};
 }
 
 void Game::handle(const MoveCommand& command)

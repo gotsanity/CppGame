@@ -4,6 +4,7 @@
 #include "Console/ConsoleRenderer.h"
 #include "Console/ScreenBuffer.h"
 #include "Core/SeededRandom.h"
+#include "Display/ScreenLayout.h"
 #include "Game/Game.h"
 #include "Game/Settings.h"
 #include "Input/KeyboardInput.h"
@@ -19,8 +20,8 @@
 
 namespace {
 
-constexpr int screenWidth = 120;
-constexpr int screenHeight = 40;
+constexpr int screenWidth = dungeon::layout::screen.width;
+constexpr int screenHeight = dungeon::layout::screen.height;
 // The keyboard is polled much more often than the simulation ticks, so chords resolve promptly.
 constexpr std::chrono::milliseconds inputPollInterval{5};
 

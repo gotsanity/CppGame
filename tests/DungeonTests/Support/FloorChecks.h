@@ -63,6 +63,28 @@ inline Grid<int> pathDistances(const Floor& floor, Position start)
     return distance;
 }
 
+// The orthogonal steps of a shortest path from `from` to `to` (empty if unreachable or equal).
+inline std::vector<Position> shortestPathSteps(const Floor& floor, Position from, Position to)
+{
+    // Distances from the goal; walking downhill from `from` follows a shortest path.
+    const Grid<int> distance = pathDistances(floor, to);
+    std::vector<Position> steps;
+    if (distance[from] == unreachable) {
+        return steps;
+    }
+    for (Position here = from; here != to;) {
+        for (const Position step : orthogonalSteps) {
+            const Position next = here + step;
+            if (floor.contains(next) && distance[next] == distance[here] - 1) {
+                steps.push_back(step);
+                here = next;
+                break;
+            }
+        }
+    }
+    return steps;
+}
+
 inline std::vector<Position> squaresWithTile(const Floor& floor, Tile tile)
 {
     std::vector<Position> found;
