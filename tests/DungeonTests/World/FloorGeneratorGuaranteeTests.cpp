@@ -4,6 +4,7 @@
 // To add a generator: add one line to `allGenerators()` below.
 
 #include "Support/FloorChecks.h"
+#include "World/CaveGenerator.h"
 #include "World/BspGenerator.h"
 #include "World/FloorGenerator.h"
 #include "World/RoomsAndCorridorsGenerator.h"
@@ -40,6 +41,7 @@ std::vector<GeneratorCase> allGenerators()
 {
     return {
         generator<RoomsAndCorridorsGenerator>("RoomsAndCorridors", /*roomBased=*/true),
+        generator<CaveGenerator>("Caves", /*roomBased=*/false),
         generator<BspGenerator>("Bsp", /*roomBased=*/true),
     };
 }

@@ -1,6 +1,7 @@
 #include "World/FloorGeneratorSelection.h"
 
 #include "World/BspGenerator.h"
+#include "World/CaveGenerator.h"
 #include "World/RoomLayout.h"
 #include "World/RoomsAndCorridorsGenerator.h"
 
@@ -14,10 +15,12 @@ namespace {
 
 const RoomsAndCorridorsGenerator roomsAndCorridors;
 const BspGenerator bsp;
+const CaveGenerator caves;
 
 const std::array options{
     FloorGeneratorOption{"roomsAndCorridors", &FloorSettings::GeneratorWeights::roomsAndCorridors, roomsAndCorridors},
     FloorGeneratorOption{"bsp", &FloorSettings::GeneratorWeights::bsp, bsp},
+    FloorGeneratorOption{"caves", &FloorSettings::GeneratorWeights::caves, caves},
 };
 
 // Keeps the selection roll independent of the layout the generator then draws from the same seed.

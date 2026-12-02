@@ -41,6 +41,7 @@ TEST(FloorGeneratorSelection, AZeroWeightGeneratorIsNeverChosen)
     FloorSettings settings{};
     settings.generatorWeights.roomsAndCorridors = 0;
     settings.generatorWeights.bsp = 1;
+    settings.generatorWeights.caves = 0;
     for (std::uint64_t seed = 0; seed < 50; ++seed) {
         EXPECT_EQ(chosen(seed, 1, settings), "bsp") << "seed " << seed;
     }
@@ -51,6 +52,7 @@ TEST(FloorGeneratorSelection, WeightsSetHowOftenEachGeneratorIsChosen)
     FloorSettings settings{};
     settings.generatorWeights.roomsAndCorridors = 3;
     settings.generatorWeights.bsp = 1;
+    settings.generatorWeights.caves = 0;
     int roomsAndCorridors = 0;
     for (std::uint64_t seed = 0; seed < 400; ++seed) {
         roomsAndCorridors += chosen(seed, 1, settings) == "roomsAndCorridors" ? 1 : 0;
@@ -58,6 +60,20 @@ TEST(FloorGeneratorSelection, WeightsSetHowOftenEachGeneratorIsChosen)
     // About three in four.
     EXPECT_GT(roomsAndCorridors, 250);
     EXPECT_LT(roomsAndCorridors, 350);
+}
+
+TEST(FloorGeneratorSelection, CavesAreOneOfTheChoicesAndBuildCaveFloors)
+{
+    FloorSettings settings{};
+    settings.generatorWeights.roomsAndCorridors = 0;
+    settings.generatorWeights.bsp = 0;
+    settings.generatorWeights.caves = 1;
+    for (std::uint64_t seed = 0; seed < 5; ++seed) {
+        EXPECT_EQ(chosen(seed, 1, settings), "caves") << "seed " << seed;
+        for (const Region& region : generateFloor(seed, 1, settings).floor.regions()) {
+            EXPECT_EQ(region.kind, RegionKind::Cave) << "seed " << seed;
+        }
+    }
 }
 
 TEST(FloorGeneratorSelection, TheChosenGeneratorBuildsTheFloor)

@@ -29,6 +29,32 @@ const std::string& requiredFile(const ContentFiles& files, const std::string& na
     return found->second;
 }
 
+FloorSettings::Caves parseCaveSettings(const JsonFields& fields, const FloorSettings& floor)
+{
+    FloorSettings::Caves caves;
+    // Past about 70% rock the smoothing turns the noise into solid rock.
+    constexpr int maxFillPercent = 70;
+    caves.fillPercent = fields.requiredInt("fillPercent");
+    if (caves.fillPercent < 0 || caves.fillPercent > maxFillPercent) {
+        fields.fail("fillPercent", "must be between 0 and " + std::to_string(maxFillPercent) + ", got " +
+                                       std::to_string(caves.fillPercent));
+    }
+    caves.smoothingPasses = fields.requiredInt("smoothingPasses");
+    if (caves.smoothingPasses < 0) {
+        fields.fail("smoothingPasses", "must not be negative, got " + std::to_string(caves.smoothingPasses));
+    }
+    // Sectors must split the floor at least in two along its longer side, or there is one region.
+    constexpr int minRegionSize = 3;
+    const int maxRegionSize = std::max(floor.width, floor.height) / 2;
+    caves.regionSize = fields.requiredInt("regionSize");
+    if (caves.regionSize < minRegionSize || caves.regionSize > maxRegionSize) {
+        fields.fail("regionSize", "must be between " + std::to_string(minRegionSize) + " and " +
+                                      std::to_string(maxRegionSize) + " (half the floor's longer side), got " +
+                                      std::to_string(caves.regionSize));
+    }
+    return caves;
+}
+
 // "generators": { "<name>": weight, ... } with names from World/FloorGeneratorSelection.cpp's
 // table. A generator left out is never used.
 FloorSettings::GeneratorWeights parseGeneratorWeights(const JsonFields& generators, const JsonFields& floor)
@@ -98,6 +124,10 @@ FloorSettings parseFloorSettings(const JsonFields& fields)
     }
     floor.rooms.placementAttempts = rooms.requiredPositiveInt("placementAttempts");
 
+    // Optional: without a "caves" sub-section the cave defaults apply.
+    if (fields.has("caves")) {
+        floor.caves = parseCaveSettings(fields.requiredObject("caves"), floor);
+    }
     // Optional: without "generators" every generator keeps its default weight.
     if (fields.has("generators")) {
         floor.generatorWeights = parseGeneratorWeights(fields.requiredObject("generators"), fields);

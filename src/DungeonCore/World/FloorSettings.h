@@ -24,12 +24,22 @@ struct FloorSettings {
         friend bool operator==(const Rooms&, const Rooms&) = default;
     } rooms;
 
+    // Cellular-automata caves.
+    struct Caves {
+        int fillPercent = 45;     // chance each square starts as rock, before smoothing
+        int smoothingPasses = 4;  // cellular-automata steps (a square becomes rock with 5+ rock neighbours)
+        int regionSize = 20;      // side of the square sectors the open ground is split into as Cave regions
+
+        friend bool operator==(const Caves&, const Caves&) = default;
+    } caves;
+
     // How often each generator builds a floor: relative weights for the per-floor roll in
     // World/FloorGeneratorSelection.h (0 = never). config.json's "floor.generators" sets these by
     // the names in that file's table. A new generator adds one field here.
     struct GeneratorWeights {
         int roomsAndCorridors = 1;
         int bsp = 1;
+        int caves = 1;
 
         friend bool operator==(const GeneratorWeights&, const GeneratorWeights&) = default;
     } generatorWeights;

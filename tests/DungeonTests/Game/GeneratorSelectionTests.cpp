@@ -51,6 +51,17 @@ TEST(GeneratorSelection, EachFloorIsBuiltByOneOfTheWeightedGeneratorsAndBothGetU
     EXPECT_GT(bsp, 0);
 }
 
+TEST(GeneratorSelection, ACavesWeightMakesTheGameBuildCaveFloors)
+{
+    for (std::uint64_t seed = 0; seed < 3; ++seed) {
+        const Floor floor = firstFloor(R"({ "caves": 1 })", seed);
+        ASSERT_FALSE(floor.regions().empty());
+        for (const Region& region : floor.regions()) {
+            EXPECT_EQ(region.kind, RegionKind::Cave) << "seed " << seed;
+        }
+    }
+}
+
 TEST(GeneratorSelection, TheSameSeedAndWeightsGiveTheSameFloor)
 {
     const std::string weights = R"({ "roomsAndCorridors": 2, "bsp": 3 })";
