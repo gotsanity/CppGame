@@ -271,6 +271,7 @@ void Game::playerAttack(Monster& target, Hand hand)
     if (hand == Hand::Main) {
         attackedThisTurn_ = true;
     }
+    lastTargetId_ = target.id; // targeting preselects it next time (GameTargeting.cpp)
     if (ammoSlot >= 0) {
         inventory_.take(ammoSlot, 1);
     }
