@@ -134,6 +134,35 @@ void handleInventoryKey(dungeon::input::InventoryKey key, dungeon::view::Invento
     screen.clampTo(static_cast<int>(game.snapshot().inventory.size()));
 }
 
+// The ability score improvement prompt's keys (see view::AbilityPrompt): U opens/closes it while
+// an improvement is pending; 1-6 pick STR..CHA. The facade does the rules (and any refusal).
+void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dungeon::Game& game)
+{
+    const int points = game.snapshot().stats.pendingAbilityPoints;
+    if (key == 'U') {
+        prompt = {points > 0 && !prompt.open, -1};
+        return;
+    }
+    if (!prompt.open || key < '1' || key > '6') {
+        return;
+    }
+    constexpr dungeon::Ability abilities[]{dungeon::Ability::Strength, dungeon::Ability::Dexterity,
+        dungeon::Ability::Constitution, dungeon::Ability::Intelligence, dungeon::Ability::Wisdom,
+        dungeon::Ability::Charisma};
+    const int pick = key - '1';
+    if (points >= 2 && prompt.firstPick < 0) {
+        prompt.firstPick = pick;
+        return;
+    }
+    if (points >= 2) {
+        game.submit(dungeon::ImproveAbilitiesCommand{abilities[prompt.firstPick], abilities[pick]});
+    }
+    else {
+        game.submit(dungeon::ImproveAbilitiesCommand{abilities[pick], std::nullopt});
+    }
+    prompt = {false, -1};
+}
+
 void run()
 {
     using clock = std::chrono::steady_clock;
@@ -155,6 +184,7 @@ void run()
     bool quit = false;
 
     dungeon::view::InventoryScreen inventory;
+    dungeon::view::AbilityPrompt abilityPrompt;
 
     auto nextTick = clock::now();
     while (!quit) {
@@ -185,6 +215,7 @@ void run()
             if (game && game->snapshot().mode != dungeon::GameMode::CharacterCreation) {
                 input.emplace(std::chrono::milliseconds{settings.chordWindowMs});
                 inventory = {};
+                abilityPrompt = {};
             }
         }
         else {
@@ -195,6 +226,9 @@ void run()
                 handleInventoryKey(key, inventory, *game);
             }
             input->setInventoryOpen(inventory.open);
+            for (const int key : menuKeys) {
+                handleAbilityPromptKey(key, abilityPrompt, *game);
+            }
             if (input->quitRequested()) {
                 break;
             }
@@ -212,7 +246,7 @@ void run()
                 }
                 else {
                     inventory.clampTo(static_cast<int>(snapshot.inventory.size()));
-                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory);
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, abilityPrompt);
                 }
             }
             renderer.present(frame);

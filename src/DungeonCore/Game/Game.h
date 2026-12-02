@@ -100,7 +100,15 @@ public:
     // running. Throws std::invalid_argument for an unknown class or race id.
     void createCharacter(const CharacterChoice& choice);
 
+    // Adds `amount` XP (logged) and gains every level whose threshold it crosses (Entities/
+    // Levelling.h), each announced in the log with its gains. Kills award their CR's XP through
+    // this; it is public for other XP sources and for staging tests.
+    void gainExperience(int amount);
+
 private:
+    // Levelling (Game/GameLevelling.cpp).
+    void handle(const ImproveAbilitiesCommand& command);
+    void fillLevellingStats(PlayerStats& stats) const;
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);

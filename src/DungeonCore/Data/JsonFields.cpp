@@ -193,6 +193,22 @@ std::vector<std::string> JsonFields::requiredStringArray(std::string_view key) c
     return elements;
 }
 
+std::vector<int> JsonFields::requiredIntArray(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_array()) {
+        fail(key, "expected an array, got " + describeType(value));
+    }
+    std::vector<int> elements;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const std::string element = std::string{key} + "[" + std::to_string(i) + "]";
+        // Each element is read as a one-field object so requiredInt's checks apply.
+        const nlohmann::json wrapper{{element, value[i]}};
+        elements.push_back(JsonFields{wrapper, file_, path_}.requiredInt(element));
+    }
+    return elements;
+}
+
 void JsonFields::fail(std::string_view key, const std::string& problem) const
 {
     throw ContentError{file_, pathOf(key), problem};

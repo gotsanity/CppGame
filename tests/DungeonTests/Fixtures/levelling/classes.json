@@ -1,0 +1,14 @@
+{
+  "classes": [
+    {
+      "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],
+      "startingGear": {
+        "weapon": { "name": "Longsword", "damage": "1d8", "ability": "str" }
+      },
+      "features": [
+        { "level": 1, "id": "second_wind", "name": "Second Wind" },
+        { "level": 2, "id": "action_surge", "name": "Action Surge" }
+      ]
+    }
+  ]
+}

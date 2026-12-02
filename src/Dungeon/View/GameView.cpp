@@ -128,7 +128,36 @@ int drawInitiative(console::ScreenBuffer& frame, const CombatView& combat, int r
     return row;
 }
 
-void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
+// A pending ability score improvement: a hint, or (prompt open) the choices.
+void drawAbilityPrompt(console::ScreenBuffer& frame, const PlayerStats& stats, const AbilityPrompt& prompt, int& row)
+{
+    const ScreenRect& area = layout::statsPanel;
+    if (stats.pendingAbilityPoints == 0) {
+        return;
+    }
+    if (!prompt.open) {
+        textIn(frame, area, row++, "U: improve abilities (+" + std::to_string(stats.pendingAbilityPoints) + ")",
+            console::colour::yellow);
+        return;
+    }
+    constexpr const char* names[]{"STR", "DEX", "CON", "INT", "WIS", "CHA"};
+    const int scores[]{stats.abilities.strength, stats.abilities.dexterity, stats.abilities.constitution,
+        stats.abilities.intelligence, stats.abilities.wisdom, stats.abilities.charisma};
+    const char* how = stats.pendingAbilityPoints >= 2
+        ? (prompt.firstPick < 0 ? "Pick 2 (same twice: +2)" : "Pick 1 more")
+        : "Pick 1 for +1";
+    textIn(frame, area, row++, std::string{how} + "  U: later", console::colour::yellow);
+    for (int i = 0; i < 6; i += 3) {
+        std::string line;
+        for (int j = i; j < i + 3; ++j) {
+            line += std::to_string(j + 1) + " " + names[j] + " " + std::to_string(scores[j])
+                + (j == prompt.firstPick ? "* " : "  ");
+        }
+        textIn(frame, area, row++, line, console::colour::white);
+    }
+}
+
+void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const AbilityPrompt& prompt)
 {
     const PlayerStats& stats = snapshot.stats;
     const bool paused = snapshot.paused;
@@ -143,9 +172,13 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot)
     textIn(frame, area, row++, "HP    " + std::to_string(stats.hp) + " / " + std::to_string(stats.maxHp), value);
     textIn(frame, area, row++, "AC    " + std::to_string(stats.armourClass), value);
     textIn(frame, area, row++, "Level " + std::to_string(stats.level), value);
-    textIn(frame, area, row++, "XP    " + std::to_string(stats.xp), value);
+    textIn(frame, area, row++,
+        "XP    " + std::to_string(stats.xp) + (stats.xpToNextLevel > 0 ? " (next +" + std::to_string(stats.xpToNextLevel) + ")" : ""),
+        value);
+    textIn(frame, area, row++, "HD    " + std::to_string(stats.hitDice) + " / " + std::to_string(stats.hitDiceMax), value);
     textIn(frame, area, row++, "Depth " + std::to_string(stats.depth), value);
     textIn(frame, area, row++, "Gold  " + std::to_string(stats.gold), value);
+    drawAbilityPrompt(frame, stats, prompt, row);
     ++row;
 
     textIn(frame, area, row++, "Equipment", label);
@@ -210,7 +243,7 @@ void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, con
 } // namespace
 
 void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages,
-    const InventoryScreen& inventory)
+    const InventoryScreen& inventory, const AbilityPrompt& abilityPrompt)
 {
     frame.clear();
     if (snapshot.mode == GameMode::Dead) {
@@ -227,7 +260,7 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
         drawCombatBanner(frame);
     }
     drawDividers(frame);
-    drawStats(frame, snapshot);
+    drawStats(frame, snapshot, abilityPrompt);
     drawLog(frame, messages);
 }
 

@@ -266,6 +266,7 @@ Snapshot Game::snapshot() const
     stats.abilities = character_.abilities;
     stats.proficiencyBonus = character_.proficiencyBonus;
     stats.level = character_.level;
+    fillLevellingStats(stats); // XP, hit dice, pending improvements (GameLevelling.cpp)
     // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
     for (const Monster& monster : monsters_) {

@@ -3,6 +3,7 @@
 #include "Data/ContentError.h"
 #include "Data/ItemContent.h"
 #include "Data/JsonFields.h"
+#include "Data/LevellingContent.h"
 #include "World/FloorGeneratorSelection.h"
 
 #include <algorithm>
@@ -26,6 +27,7 @@ constexpr const char* classesFile = "classes.json";
 constexpr const char* racesFile = "races.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
+constexpr const char* levellingFile = "levelling.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -213,6 +215,10 @@ Settings parseSettings(const JsonFields& fields)
     if (fields.has("monsterScaling")) {
         settings.monsterScaling = parseMonsterScalingSettings(fields.requiredObject("monsterScaling"));
     }
+    // Optional: without it the LevellingSettings defaults apply (Data/LevellingContent.h).
+    if (fields.has("levelling")) {
+        settings.levelling = parseLevellingSettings(fields.requiredObject("levelling"));
+    }
 
     // Optional: without a "floor" section the FloorSettings defaults apply.
     if (fields.has("floor")) {
@@ -259,22 +265,11 @@ MonsterAttack parseRangedAttack(const JsonFields& fields)
 ChallengeRating parseChallengeRating(const JsonFields& fields, std::string_view key)
 {
     const std::string text = fields.requiredStringOrInt(key);
-    if (text == "1/8") {
-        return ChallengeRating{1};
-    }
-    if (text == "1/4") {
-        return ChallengeRating{2};
-    }
-    if (text == "1/2") {
-        return ChallengeRating{4};
-    }
-    constexpr int maxChallengeRating = 30;
-    const bool digits = !text.empty() && text.size() <= 2
-        && std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
-    if (!digits || std::stoi(text) > maxChallengeRating) {
+    const std::optional<ChallengeRating> cr = challengeRatingFromText(text);
+    if (!cr) {
         fields.fail(key, "expected a challenge rating (\"1/8\", \"1/4\", \"1/2\" or 0 to 30), got " + text);
     }
-    return ChallengeRating{std::stoi(text) * 8};
+    return *cr;
 }
 
 MonsterDefinition parseMonster(const JsonFields& fields, const Settings& settings)
@@ -426,6 +421,16 @@ ClassDefinition parseClass(const JsonFields& fields)
             parseAbilityName(fields, "savingThrows[" + std::to_string(i) + "]", saves[i]));
     }
     definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"));
+    // Optional: class features by level (Entities/ClassFeature.h).
+    if (fields.has("features")) {
+        for (const JsonFields& entry : fields.requiredObjectArray("features")) {
+            ClassFeature feature;
+            feature.level = entry.requiredPositiveInt("level");
+            feature.id = entry.requiredString("id");
+            feature.name = entry.requiredString("name");
+            definition.features.push_back(std::move(feature));
+        }
+    }
     return definition;
 }
 
@@ -531,6 +536,11 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto loot = files.find(lootFile); loot != files.end()) {
         const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
         content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);
+    }
+    // Optional: without levelling.json kills give no XP and the player stays at level 1.
+    if (const auto levelling = files.find(levellingFile); levelling != files.end()) {
+        const nlohmann::json levellingJson = parseDataFile(levellingFile, levelling->second);
+        content.levelling = parseLevellingTable(JsonFields{levellingJson, levellingFile}, content.monsters);
     }
     return content;
 }
