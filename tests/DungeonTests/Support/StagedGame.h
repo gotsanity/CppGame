@@ -20,11 +20,18 @@ namespace dungeon::test {
 // A FloorGenerator that always returns the same hand-drawn floor, whatever the seed or depth.
 //   '#' wall, '.' floor, '@' player start (floor), '>' down-stair.
 // Any other character is a floor square (tests use letters to mark monster spots).
-// The whole map is one corridor (no regions) unless a test adds some.
+enum class StagedLayout {
+    // Every walkable square is one Room, so the player reveals the whole map on arrival.
+    OneRoom,
+    // No regions: the player reveals only within the reveal radius, like in a corridor.
+    Corridor,
+};
+
 class StagedFloorGenerator : public FloorGenerator {
 public:
-    explicit StagedFloorGenerator(std::vector<std::string> rows)
+    explicit StagedFloorGenerator(std::vector<std::string> rows, StagedLayout layout = StagedLayout::OneRoom)
         : rows_{std::move(rows)}
+        , layout_{layout}
     {
     }
 
@@ -35,6 +42,7 @@ public:
         GeneratedFloor result{Floor{width, height}, {}, {}};
         bool hasStart = false;
         bool hasStair = false;
+        std::vector<Position> walkable;
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
                 const char square = rows_[static_cast<std::size_t>(y)].at(static_cast<std::size_t>(x));
@@ -43,6 +51,7 @@ public:
                     continue;
                 }
                 result.floor.setTile(position, square == '>' ? Tile::DownStair : Tile::Floor);
+                walkable.push_back(position);
                 if (square == '@') {
                     result.start = position;
                     hasStart = true;
@@ -55,6 +64,9 @@ public:
         }
         if (!hasStart || !hasStair) {
             throw std::invalid_argument{"a staged floor needs one '@' and one '>'"};
+        }
+        if (layout_ == StagedLayout::OneRoom) {
+            result.floor.addRegion(RegionKind::Room, std::move(walkable));
         }
         return result;
     }
@@ -73,17 +85,22 @@ public:
 
 private:
     std::vector<std::string> rows_;
+    StagedLayout layout_;
 };
 
-// Timing used by staged games: 20 ticks per second, a 150 ms move (3 ticks), and no random
-// monsters (monstersPerFloor 0) so only the monsters a test places are on the floor.
-inline const std::string stagedConfigJson = R"({
-    "ticksPerSecond": 20,
-    "moveIntervalMs": 150,
-    "chordWindowMs": 60,
-    "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
-    "monstersPerFloor": 0
-})";
+// config.json for staged games: 20 ticks per second, a 150 ms move (3 ticks), reveal radius 3,
+// and `monstersPerFloor` random monsters per floor (by default none, so only the monsters a
+// test places are on the floor).
+inline std::string stagedConfigJson(int monstersPerFloor = 0)
+{
+    return R"({
+        "ticksPerSecond": 20,
+        "moveIntervalMs": 150,
+        "chordWindowMs": 60,
+        "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
+        "revealRadius": 3,
+        "monstersPerFloor": )" + std::to_string(monstersPerFloor) + "}";
+}
 
 // A monster definition for monsters.json with the given id, glyph, detection radius and
 // wander interval (min == max, so its timing is exact).
@@ -103,14 +120,20 @@ inline std::string sentryJson(const std::string& id, char glyph, int detectionRa
     return stagedMonsterJson(id, glyph, detectionRadius, 3'600'000);
 }
 
-// Builds a seeded Game on the staged map, with `monsterDefinitions` (comma-separated JSON
-// objects) as monsters.json. Every map character that is some definition's glyph gets that
-// monster placed on it through Game::placeMonster.
+struct StagedOptions {
+    StagedLayout layout = StagedLayout::OneRoom;
+    int monstersPerFloor = 0; // random monsters on every floor, besides those drawn on the map
+    std::uint64_t seed = 42;
+};
+
+// Builds a seeded Game on the staged map (every floor, at every depth, is this map), with
+// `monsterDefinitions` (comma-separated JSON objects) as monsters.json. Every map character that
+// is some definition's glyph gets that monster placed on it through Game::placeMonster.
 inline Game makeStagedGame(const std::vector<std::string>& rows, const std::string& monsterDefinitions,
-    std::uint64_t seed = 42)
+    StagedOptions options = {})
 {
     ContentSet content = loadContent(ContentFiles{
-        {"config.json", stagedConfigJson},
+        {"config.json", stagedConfigJson(options.monstersPerFloor)},
         {"monsters.json", R"({ "monsters": [ )" + monsterDefinitions + " ] }"},
     });
     std::vector<std::pair<std::string, char>> glyphs;
@@ -118,7 +141,8 @@ inline Game makeStagedGame(const std::vector<std::string>& rows, const std::stri
         glyphs.emplace_back(definition.id, definition.glyph);
     }
 
-    Game game{std::make_unique<SeededRandom>(seed), std::move(content), std::make_unique<StagedFloorGenerator>(rows)};
+    Game game{std::make_unique<SeededRandom>(options.seed), std::move(content),
+        std::make_unique<StagedFloorGenerator>(rows, options.layout)};
     for (std::size_t y = 0; y < rows.size(); ++y) {
         for (std::size_t x = 0; x < rows[y].size(); ++x) {
             for (const auto& [id, glyph] : glyphs) {

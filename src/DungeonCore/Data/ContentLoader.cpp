@@ -94,6 +94,11 @@ Settings parseSettings(const JsonFields& fields)
         }
     }
 
+    // Optional: without it the default radius (3) applies.
+    if (fields.has("revealRadius")) {
+        settings.revealRadius = fields.requiredPositiveInt("revealRadius");
+    }
+
     // Optional: without a "floor" section the FloorSettings defaults apply.
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));

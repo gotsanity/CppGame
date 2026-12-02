@@ -70,6 +70,8 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique
     , generator_{std::move(generator)}
     , runSeed_{drawRunSeed(*random_)}
     , floor_{1, 1}
+    , revealed_{1, 1}
+    , revealRadius_{content_.settings.revealRadius}
 {
     enterFloor(firstDepth);
     log_.add("You enter the dungeon.");
@@ -80,8 +82,10 @@ void Game::enterFloor(int depth)
     const std::uint64_t seed = floorSeedFor(runSeed_, depth);
     GeneratedFloor generated = generator_->generate(seed, depth, settings().floor);
     floor_ = std::move(generated.floor); // the previous floor is discarded: there is no way back up
+    revealed_ = RevealMap{floor_.width(), floor_.height()}; // a new floor starts fully hidden
     player_ = generated.start;
     depth_ = depth;
+    revealAroundPlayer();
     placeMonstersOnFloor(seed);
 }
 
@@ -215,18 +219,51 @@ void Game::advanceOneTick()
     checkDetection();
 }
 
+void Game::setPlayerRevealRadius(int radius)
+{
+    assert(radius > 0);
+    revealRadius_ = radius;
+}
+
+void Game::revealAroundPlayer()
+{
+    const Region* region = floor_.regionAt(player_);
+    if (region != nullptr && region->kind == RegionKind::Room) {
+        // A room's tiles exclude its walls, so reveal every square touching the room as well.
+        for (const Position tile : region->tiles) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    revealed_.reveal({tile.x + dx, tile.y + dy});
+                }
+            }
+        }
+        return;
+    }
+    const int radius = revealRadius_;
+    for (int dy = -radius; dy <= radius; ++dy) {
+        for (int dx = -radius; dx <= radius; ++dx) {
+            if (dx * dx + dy * dy <= radius * radius) {
+                revealed_.reveal({player_.x + dx, player_.y + dy});
+            }
+        }
+    }
+}
+
 Snapshot Game::snapshot() const
 {
     PlayerStats stats = stats_;
     stats.depth = depth_;
+    // Monsters show only on revealed squares (one walking through revealed squares stays visible).
     std::vector<MonsterView> monsters;
-    monsters.reserve(monsters_.size());
     for (const Monster& monster : monsters_) {
+        if (!revealed_.isRevealed(monster.position)) {
+            continue;
+        }
         const MonsterDefinition& definition = content_.monsters[monster.definition];
         monsters.push_back(
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
-    return Snapshot{floor_, player_, tick_, stats, paused_, mode_, std::move(monsters)};
+    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters)};
 }
 
 void Game::handle(const MoveCommand& command)
@@ -278,6 +315,7 @@ void Game::stepPlayer(Direction direction, bool reportBump)
         return; // a monster is in the way (attacking it is a later ticket)
     }
     player_ = target;
+    revealAroundPlayer();
 }
 
 } // namespace dungeon

@@ -12,6 +12,7 @@
 #include "World/Floor.h"
 #include "World/FloorGenerator.h"
 #include "World/Position.h"
+#include "World/RevealMap.h"
 
 #include <cstdint>
 #include <memory>
@@ -53,6 +54,12 @@ public:
     // Floors get their monsters automatically; this is for staging exact scenarios in tests.
     int placeMonster(std::string_view definitionId, Position position);
 
+    // How far the player reveals outside rooms. Starts at Settings::revealRadius; a character trait
+    // overrides it (Elf Keen Senses: 5) through setPlayerRevealRadius, which takes effect from the
+    // player's next step and lasts across floors.
+    int playerRevealRadius() const { return revealRadius_; }
+    void setPlayerRevealRadius(int radius);
+
 private:
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
@@ -60,7 +67,8 @@ private:
     void handle(const DescendCommand& command);
 
     // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
-    // one, and puts the player on its start square. The one place floors are created.
+    // one, and puts the player on its start square. The one place floors are created. The new
+    // floor starts hidden except for what the player reveals from the start.
     void enterFloor(int depth);
     void advanceOneTick();
     void placeMonstersOnFloor(std::uint64_t floorSeed);
@@ -72,6 +80,9 @@ private:
     // player becomes aware; if any did, combat starts.
     void checkDetection();
     void startCombat();
+    // Reveals around the player: inside a Room, the whole room and its walls; anywhere else
+    // (corridors, caves), every square within the player's reveal radius.
+    void revealAroundPlayer();
     void stepPlayer(Direction direction, bool reportBump);
 
     std::unique_ptr<RandomSource> random_;
@@ -80,7 +91,9 @@ private:
     std::uint64_t runSeed_; // every floor's seed derives from this and its depth
     int depth_ = 1;         // the depth rating: the current floor's level, starting at 1
     Floor floor_;
+    RevealMap revealed_; // reveal state of floor_; enterFloor replaces both together
     Position player_;
+    int revealRadius_ = 0; // set from settings in the constructor
     std::uint64_t tick_ = 0;
     bool paused_ = false;
     GameMode mode_ = GameMode::Exploration;
