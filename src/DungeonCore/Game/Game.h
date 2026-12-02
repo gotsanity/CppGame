@@ -35,7 +35,8 @@ public:
     // `content` is everything loaded from the JSON data files (Data/ContentLoader.h),
     // including the settings from config.json.
     Game(std::unique_ptr<RandomSource> random, ContentSet content);
-    // As above, with every floor built by `generator` instead of the shipped generators.
+    // As above, with every floor built by `generator` instead of the per-floor choice among the
+    // shipped generators (nullptr keeps that choice).
     // For tests that stage exact geometry (see tests/DungeonTests/Support/StagedGame.h).
     Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator);
 
@@ -87,7 +88,9 @@ private:
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
-    std::unique_ptr<FloorGenerator> generator_;
+    // Builds every floor when set (tests staging exact geometry); otherwise each floor's
+    // generator is chosen from the shipped ones (World/FloorGeneratorSelection.h).
+    std::unique_ptr<FloorGenerator> fixedGenerator_;
     std::uint64_t runSeed_; // every floor's seed derives from this and its depth
     int depth_ = 1;         // the depth rating: the current floor's level, starting at 1
     Floor floor_;

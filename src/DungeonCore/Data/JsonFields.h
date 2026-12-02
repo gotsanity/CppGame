@@ -22,6 +22,8 @@ public:
 
     // True if the object has `key` (for optional sections that fall back to defaults).
     bool has(std::string_view key) const;
+    // Every key in the object (for sections keyed by name, e.g. to reject unknown names).
+    std::vector<std::string> keys() const;
 
     int requiredInt(std::string_view key) const;
     // As requiredInt, but the value must also be >= 1.

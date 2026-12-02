@@ -8,6 +8,7 @@
     "width": 160,
     "height": 60,
     "loopPercent": 20,
-    "rooms": { "minSize": 4, "maxSize": 12, "maxRooms": 30, "placementAttempts": 300 }
+    "rooms": { "minSize": 4, "maxSize": 12, "maxRooms": 30, "placementAttempts": 300 },
+    "generators": { "roomsAndCorridors": 1, "bsp": 1 }
   }
 }

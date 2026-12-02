@@ -103,5 +103,54 @@ TEST(FloorConfig, AMissingFloorFieldIsNamedByItsFullPath)
               "floor.loopPercent");
 }
 
+std::string floorWithGenerators(const std::string& generatorsJson)
+{
+    return R"({ "width": 120, "height": 50, "loopPercent": 20,
+        "rooms": { "minSize": 5, "maxSize": 9, "maxRooms": 20, "placementAttempts": 200 },
+        "generators": )" +
+           generatorsJson + "}";
+}
+
+TEST(FloorConfig, TheGeneratorsSectionWeightsTheListedGeneratorsAndLeavesOutTheRest)
+{
+    const Game game = makeGameFromConfigJson(configWithFloor(floorWithGenerators(R"({ "bsp": 3 })")));
+
+    EXPECT_EQ(game.settings().floor.generatorWeights.bsp, 3);
+    EXPECT_EQ(game.settings().floor.generatorWeights.roomsAndCorridors, 0);
+}
+
+TEST(FloorConfig, WithoutAGeneratorsSectionEveryGeneratorHasItsDefaultWeight)
+{
+    const Game game = makeGameFromConfigJson(configWithFloor(validFloor));
+
+    EXPECT_EQ(game.settings().floor.generatorWeights, FloorSettings::GeneratorWeights{});
+    EXPECT_GT(FloorSettings::GeneratorWeights{}.roomsAndCorridors, 0);
+    EXPECT_GT(FloorSettings::GeneratorWeights{}.bsp, 0);
+}
+
+TEST(FloorConfig, TheShippedConfigUsesBothRoomGenerators)
+{
+    const ContentSet content = loadContentDirectory(shippedGameDataDirectory());
+
+    EXPECT_GT(content.settings.floor.generatorWeights.roomsAndCorridors, 0);
+    EXPECT_GT(content.settings.floor.generatorWeights.bsp, 0);
+}
+
+TEST(FloorConfig, AnUnknownGeneratorIsRejected)
+{
+    EXPECT_EQ(fieldRejected(floorWithGenerators(R"({ "bsp": 1, "mazes": 1 })")), "floor.generators.mazes");
+}
+
+TEST(FloorConfig, ANegativeGeneratorWeightIsRejected)
+{
+    EXPECT_EQ(fieldRejected(floorWithGenerators(R"({ "bsp": -1, "roomsAndCorridors": 1 })")),
+              "floor.generators.bsp");
+}
+
+TEST(FloorConfig, GeneratorWeightsThatAreAllZeroAreRejected)
+{
+    EXPECT_EQ(fieldRejected(floorWithGenerators(R"({ "bsp": 0 })")), "floor.generators");
+}
+
 } // namespace
 } // namespace dungeon::test

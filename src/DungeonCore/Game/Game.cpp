@@ -2,8 +2,8 @@
 
 #include "Core/SeededRandom.h"
 #include "Entities/MonsterPlacement.h"
+#include "World/FloorGeneratorSelection.h"
 #include "World/LineOfSight.h"
-#include "World/RoomsAndCorridorsGenerator.h"
 
 #include <cassert>
 #include <algorithm>
@@ -60,14 +60,14 @@ Game::Game(std::unique_ptr<RandomSource> random, Settings settings)
 }
 
 Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
-    : Game{std::move(random), std::move(content), std::make_unique<RoomsAndCorridorsGenerator>()}
+    : Game{std::move(random), std::move(content), nullptr}
 {
 }
 
 Game::Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique_ptr<FloorGenerator> generator)
     : random_{std::move(random)}
     , content_{std::move(content)}
-    , generator_{std::move(generator)}
+    , fixedGenerator_{std::move(generator)}
     , runSeed_{drawRunSeed(*random_)}
     , floor_{1, 1}
     , revealed_{1, 1}
@@ -80,7 +80,9 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content, std::unique
 void Game::enterFloor(int depth)
 {
     const std::uint64_t seed = floorSeedFor(runSeed_, depth);
-    GeneratedFloor generated = generator_->generate(seed, depth, settings().floor);
+    GeneratedFloor generated = fixedGenerator_
+        ? fixedGenerator_->generate(seed, depth, settings().floor)
+        : generateFloor(seed, depth, settings().floor); // generator chosen per floor
     floor_ = std::move(generated.floor); // the previous floor is discarded: there is no way back up
     revealed_ = RevealMap{floor_.width(), floor_.height()}; // a new floor starts fully hidden
     player_ = generated.start;
