@@ -394,6 +394,25 @@ Ability parseAbilityName(const JsonFields& fields, std::string_view key, const s
     fields.fail(key, "expected an ability (str, dex, con, int, wis or cha), got \"" + name + "\"");
 }
 
+// An optional array of skill ids ("stealth", "sleight_of_hand"); empty when absent.
+std::vector<Skill> parseSkillNames(const JsonFields& fields, std::string_view key)
+{
+    std::vector<Skill> skills;
+    if (!fields.has(key)) {
+        return skills;
+    }
+    const std::vector<std::string> ids = fields.requiredStringArray(key);
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        const std::optional<Skill> skill = skillFromId(ids[i]);
+        if (!skill) {
+            fields.fail(std::string{key} + "[" + std::to_string(i) + "]",
+                "expected a 5e skill id (e.g. \"stealth\", \"sleight_of_hand\"), got \"" + ids[i] + "\"");
+        }
+        skills.push_back(*skill);
+    }
+    return skills;
+}
+
 // Ability bonuses: any of "str" ... "cha", each defaulting to 0.
 AbilityScores parseAbilityBonuses(const JsonFields& fields)
 {
@@ -466,6 +485,17 @@ ClassDefinition parseClass(const JsonFields& fields, const std::vector<ItemDefin
             parseAbilityName(fields, "savingThrows[" + std::to_string(i) + "]", saves[i]));
     }
     definition.startingGear = parseStartingGear(fields.requiredObject("startingGear"), items);
+    // Optional: skill proficiencies and Expertise (Core/Skills.h); expertise needs proficiency.
+    definition.skillProficiencies = parseSkillNames(fields, "skills");
+    definition.expertise = parseSkillNames(fields, "expertise");
+    for (std::size_t i = 0; i < definition.expertise.size(); ++i) {
+        const Skill skill = definition.expertise[i];
+        if (std::find(definition.skillProficiencies.begin(), definition.skillProficiencies.end(), skill)
+            == definition.skillProficiencies.end()) {
+            fields.fail("expertise[" + std::to_string(i) + "]",
+                "Expertise needs proficiency: \"" + std::string{skillInfo(skill).id} + "\" is not in \"skills\"");
+        }
+    }
     // Optional: class features by level (Entities/ClassFeature.h).
     if (fields.has("features")) {
         for (const JsonFields& entry : fields.requiredObjectArray("features")) {

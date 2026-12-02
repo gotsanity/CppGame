@@ -46,6 +46,7 @@ struct PlayerWeaponAttack {
     // weapon's range in feet / 5.
     int reach = 1;
     bool ranged = false;
+    bool finesse = false; // a finesse weapon (Sneak Attack needs finesse or ranged)
     std::optional<std::size_t> ammoItem; // ranged: the item (ContentSet::items) each shot uses up
     std::string ammoName;                // ranged: its name, for "You have no arrows left."
     // The weapon's magic properties that act on a hit, in property order.

@@ -7,8 +7,10 @@
 #include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
 #include "Combat/Resistance.h"
+#include "Combat/SneakAttack.h"
 #include "Combat/Surprise.h"
 #include "Core/Abilities.h"
+#include "Entities/FighterFeatures.h"
 #include "World/LineOfSight.h"
 
 #include <algorithm>
@@ -23,6 +25,18 @@ namespace {
 std::string signedModifier(int modifier)
 {
     return modifier < 0 ? " - " + std::to_string(-modifier) : " + " + std::to_string(modifier);
+}
+
+// The inventory slot holding ammunition item `ammoItem` (ContentSet::items), if any is left.
+std::optional<int> ammoSlotFor(const Inventory& inventory, std::size_t ammoItem)
+{
+    const std::span<const Item> carried = inventory.slots();
+    const auto found =
+        std::find_if(carried.begin(), carried.end(), [&](const Item& item) { return item.definition == ammoItem; });
+    if (found == carried.end()) {
+        return std::nullopt;
+    }
+    return static_cast<int>(found - carried.begin());
 }
 
 std::string describeInitiative(const std::string& opening, const InitiativeEntry& entry)
@@ -112,6 +126,7 @@ void Game::startCombat()
     mode_ = GameMode::Combat;
     heldMove_.reset(); // discard buffered input: a held key doesn't carry into combat
     attackedThisTurn_ = false;
+    sneakAttackUsedThisTurn_ = false;
 
     // The player, then every aware monster in id order, rolls initiative.
     std::vector<InitiativeEntry> entries{rollInitiativeFor(playerCombatant)};
@@ -128,6 +143,7 @@ void Game::startCombat()
 void Game::endCombat()
 {
     encounter_.reset();
+    hiddenSinceRound_.reset();
     mode_ = GameMode::Exploration;
     ticksUntilNextStep_ = 0;
     log_.add("The fight is over.");
@@ -141,6 +157,8 @@ bool Game::isPlayersTurn() const
 void Game::endTurn()
 {
     attackedThisTurn_ = false;
+    sneakAttackUsedThisTurn_ = false;
+    endHiddenAtEndOfTurn();
     encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
     runMonsterTurns();
 }
@@ -255,16 +273,9 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
 void Game::playerAttack(Monster& target, Hand hand)
 {
     const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand, content_.properties);
-    int ammoSlot = -1;
-    if (attack.ammoItem) {
-        const std::span<const Item> carried = inventory_.slots();
-        const auto found = std::find_if(carried.begin(), carried.end(),
-            [&](const Item& item) { return item.definition == *attack.ammoItem; });
-        if (found == carried.end()) {
-            log_.add("You have no " + attack.ammoName + " left for your " + attack.weaponName + ".");
-            return;
-        }
-        ammoSlot = static_cast<int>(found - carried.begin());
+    if (attack.ammoItem && !ammoSlotFor(inventory_, *attack.ammoItem)) {
+        log_.add("You have no " + attack.ammoName + " left for your " + attack.weaponName + ".");
+        return;
     }
     TurnBudget& budget = encounter_->budget();
     if (hand == Hand::Main ? !budget.spendAction() : !budget.spendBonusAction()) {
@@ -276,12 +287,42 @@ void Game::playerAttack(Monster& target, Hand hand)
         attackedThisTurn_ = true;
     }
     lastTargetId_ = target.id; // targeting preselects it next time (GameTargeting.cpp)
-    if (ammoSlot >= 0) {
-        inventory_.take(ammoSlot, 1);
+    // Extra Attack: the Attack action may make several attacks. Once the target is dead, the rest
+    // go to the nearest monster in reach that is in the fight, if there is one.
+    const int attacks = hand == Hand::Main ? attacksPerAttackAction(character_) : 1;
+    int targetId = target.id;
+    for (int i = 0; i < attacks && mode_ == GameMode::Combat; ++i) {
+        Monster* current = monsterById(targetId);
+        if (current == nullptr) {
+            current = nearestInReach(hand, true);
+            if (current == nullptr) {
+                break;
+            }
+            targetId = current->id;
+        }
+        if (attack.ammoItem) {
+            const std::optional<int> ammoSlot = ammoSlotFor(inventory_, *attack.ammoItem);
+            if (!ammoSlot) {
+                log_.add("You have no " + attack.ammoName + " left for your " + attack.weaponName + ".");
+                break;
+            }
+            inventory_.take(*ammoSlot, 1);
+        }
+        strike(*current, attack, hand);
     }
+}
+
+void Game::strike(Monster& target, const PlayerWeaponAttack& attack, Hand hand)
+{
     const MonsterDefinition& definition = definitionOf(target);
     // attack.profile carries Lucky (rerollNaturalOnes) on every hand and weapon (Combat/PlayerGear.h).
-    const AttackResult result = resolveAttack(attack.profile, armourClassOf(target), *random_);
+    AttackProfile profile = attack.profile;
+    profile.advantage = hasAdvantageAgainst(target);
+    if (hiddenSinceRound_) {
+        hiddenSinceRound_.reset(); // attacking gives you away
+        log_.add("You strike from hiding.");
+    }
+    const AttackResult result = resolveAttack(profile, armourClassOf(target), *random_);
     if (result.rerolledNaturalOne) {
         log_.add(character_.trait.name + ": you reroll a natural 1.");
     }
@@ -293,8 +334,26 @@ void Game::playerAttack(Monster& target, Hand hand)
         opening = "You attack the " + definition.name + " with your off-hand " + attack.weaponName;
     }
     log_.add(describeAttack(opening, result));
-    // Magic weapon properties on a hit: extra damage dice (doubled on a critical), then Vampiric.
+    if (!result.rerolledDamageDice.empty()) {
+        std::string rerolled;
+        for (const int die : result.rerolledDamageDice) {
+            rerolled += (rerolled.empty() ? "a " : " and a ") + std::to_string(die);
+        }
+        log_.add("Great Weapon Fighting: you reroll " + rerolled + ".");
+    }
     int damage = result.damage;
+    if (character_.hasFeature("sneak_attack") && !sneakAttackUsedThisTurn_ && qualifiesForSneakAttack(attack, result)) {
+        sneakAttackUsedThisTurn_ = true;
+        const DiceExpression dice = sneakAttackDice(character_.level);
+        const DiceRoll sneak = roll(dice, *random_, result.critical);
+        DiceExpression rolled = dice;
+        rolled.count = static_cast<int>(sneak.dice.size());
+        log_.add("Sneak Attack: +" + std::to_string(sneak.total) + " damage (" + toString(rolled) + ": "
+            + describe(sneak) + ").");
+        damage += sneak.total;
+    }
+    // Magic weapon properties on every hit: extra damage dice (doubled on a critical), then
+    // Vampiric on the total damage dealt.
     if (result.hit) {
         for (const PlayerWeaponAttack::OnHit& extra : attack.onHitDamage) {
             const DiceRoll extraRoll = roll(extra.damage.dice, *random_, result.critical);
@@ -338,6 +397,12 @@ void Game::playerAttack(Monster& target, Hand hand)
     const int deadId = target.id;
     std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
     endCombatIfNoHostiles();
+}
+
+bool Game::hasAdvantageAgainst(const Monster& target) const
+{
+    // 5e: attacking a creature that can't see you coming (it hasn't noticed you, or is surprised).
+    return !target.aware || target.surprised || hiddenSinceRound_.has_value();
 }
 
 bool Game::endCombatIfNoHostiles()
@@ -439,29 +504,37 @@ void Game::handle(const AttackCommand& command)
     playerAttack(*target);
 }
 
-Monster* Game::attackTarget(std::optional<int> id, Hand hand)
+bool Game::inReach(const Monster& monster, Hand hand) const
 {
-    const int reach = playerWeaponAttack(character_, content_.items, hand).reach;
-    const auto inReach = [&](const Monster& monster) {
-        const int distance = gridDistance(monster.position, player_);
-        return distance <= reach && (distance <= 1 || hasLineOfSight(floor_, player_, monster.position));
-    };
-    if (id) {
-        Monster* target = monsterById(*id);
-        if (target == nullptr || !inReach(*target)) {
-            log_.add("That target is out of reach.");
-            return nullptr;
-        }
-        return target;
-    }
+    const int reach = playerWeaponAttack(character_, content_.items, hand, content_.properties).reach;
+    const int distance = gridDistance(monster.position, player_);
+    return distance <= reach && (distance <= 1 || hasLineOfSight(floor_, player_, monster.position));
+}
+
+Monster* Game::nearestInReach(Hand hand, bool inFightOnly)
+{
     Monster* nearest = nullptr;
     for (Monster& monster : monsters_) { // monsters_ is in id order, so ties go to the lowest id
-        if (inReach(monster)
+        if ((!inFightOnly || monster.aware) && inReach(monster, hand)
             && (nearest == nullptr
                 || gridDistance(monster.position, player_) < gridDistance(nearest->position, player_))) {
             nearest = &monster;
         }
     }
+    return nearest;
+}
+
+Monster* Game::attackTarget(std::optional<int> id, Hand hand)
+{
+    if (id) {
+        Monster* target = monsterById(*id);
+        if (target == nullptr || !inReach(*target, hand)) {
+            log_.add("That target is out of reach.");
+            return nullptr;
+        }
+        return target;
+    }
+    Monster* nearest = nearestInReach(hand, false);
     if (nearest == nullptr) {
         log_.add("There is nothing in reach to attack.");
     }
@@ -514,6 +587,7 @@ std::optional<CombatView> Game::combatView() const
     view.movementLeft = encounter_->budget().movementLeft();
     view.actionAvailable = encounter_->budget().hasAction();
     view.bonusActionAvailable = encounter_->budget().hasBonusAction();
+    view.hidden = hiddenSinceRound_.has_value();
     return view;
 }
 

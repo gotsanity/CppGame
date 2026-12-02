@@ -86,6 +86,8 @@ struct CombatView {
     int movementLeft = 0; // squares
     bool actionAvailable = false;
     bool bonusActionAvailable = false;
+    // The player is hidden (Cunning Action: Hide): their next attack has advantage.
+    bool hidden = false;
 };
 
 // Targeting in progress (Combat/Targeting.h): who can be targeted and who is.

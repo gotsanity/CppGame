@@ -7,6 +7,7 @@
 #include "Core/SeededRandom.h"
 #include "Data/ContentError.h"
 #include "Data/ContentLoader.h"
+#include "Entities/FightingStyle.h"
 #include "Display/ScreenLayout.h"
 #include "Game/Game.h"
 #include "Game/Settings.h"
@@ -26,6 +27,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <thread>
 #include <utility>
@@ -221,7 +223,20 @@ void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dunge
 {
     const int points = game.snapshot().stats.pendingAbilityPoints;
     if (key == 'U') {
-        prompt = {points > 0 && !prompt.open, -1};
+        prompt = {points > 0 && !prompt.open, -1, false};
+        return;
+    }
+    // Fighter: Y opens the Fighting Style choice (while one is waiting); 1-4 pick a style.
+    if (key == 'Y') {
+        prompt = {false, -1, game.snapshot().stats.choosingFightingStyle && !prompt.styleOpen};
+        return;
+    }
+    if (prompt.styleOpen) {
+        const std::span<const dungeon::FightingStyleOption> styles = dungeon::fightingStyles();
+        if (key >= '1' && static_cast<std::size_t>(key - '1') < styles.size()) {
+            game.submit(dungeon::ChooseFightingStyleCommand{std::string{styles[static_cast<std::size_t>(key - '1')].id}});
+            prompt = {};
+        }
         return;
     }
     if (!prompt.open || key < '1' || key > '6') {
@@ -241,7 +256,7 @@ void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dunge
     else {
         game.submit(dungeon::ImproveAbilitiesCommand{abilities[pick], std::nullopt});
     }
-    prompt = {false, -1};
+    prompt = {};
 }
 
 // The number of lines on the shop screen's current list.

@@ -47,7 +47,7 @@ void Game::handle(const TargetAttackCommand& command)
             return;
         }
     }
-    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, command.hand);
+    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, command.hand, content_.properties);
     if (attack.ammoItem) {
         const std::span<const Item> carried = inventory_.slots();
         const bool hasAmmo = std::any_of(

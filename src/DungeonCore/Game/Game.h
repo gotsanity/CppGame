@@ -132,6 +132,11 @@ private:
     // Levelling (Game/GameLevelling.cpp).
     void handle(const ImproveAbilitiesCommand& command);
     void fillLevellingStats(PlayerStats& stats) const;
+    // Fighter features (Game/GameFighter.cpp).
+    void handle(const ChooseFightingStyleCommand& command);
+    void handle(const SecondWindCommand& command);
+    void handle(const ActionSurgeCommand& command);
+    void fillFighterStats(PlayerStats& stats) const;
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);
@@ -167,6 +172,12 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Rogue (Game/GameRogue.cpp).
+    void handle(const CunningActionCommand& command);
+    // Cunning Action: Hide (Combat/Hide.h).
+    void hide();
+    // At the end of the player's turn: a hide from an earlier round wears off.
+    void endHiddenAtEndOfTurn();
     // Targeting (Combat/Targeting.h): the orchestration is in GameTargeting.cpp.
     void handle(const TargetAttackCommand& command);
     void handle(const NextTargetCommand& command);
@@ -219,6 +230,12 @@ private:
     // The player's weapon attack on `target` with the weapon in `hand`, paid from the action
     // (main hand) or the bonus action (off hand); a ranged weapon uses up one ammo. Kills and
     // ends combat as needed.
+    // One attack roll of `attack` against `target`, logged, with its damage, death, XP and loot.
+    void strike(Monster& target, const PlayerWeaponAttack& attack, Hand hand);
+    // Whether `monster` is in reach of the weapon in `hand` (and in sight, past one square).
+    bool inReach(const Monster& monster, Hand hand) const;
+    // The nearest monster in reach (lowest id on a tie), only those in the fight if `inFightOnly`.
+    Monster* nearestInReach(Hand hand, bool inFightOnly);
     void playerAttack(Monster& target, Hand hand = Hand::Main);
     // The monster an attack with `hand` goes at: `id` if given, else the nearest in reach
     // (lowest id on a tie). nullptr, with a log line, when there is none.
@@ -232,6 +249,9 @@ private:
     // Has this monster had a turn in the current fight yet? (False outside a fight.)
     bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Does the player's next attack on `target` have advantage (before any disadvantage cancels
+    // it)? Yes against a monster that hasn't noticed them or is surprised, or while hidden.
+    bool hasAdvantageAgainst(const Monster& target) const;
     // Ends combat if no aware monster is left. Returns true if it did.
     bool endCombatIfNoHostiles();
     int armourClassOf(const Monster& monster) const;
@@ -305,6 +325,8 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
+    bool sneakAttackUsedThisTurn_ = false; // Sneak Attack is once per turn
+    std::optional<int> hiddenSinceRound_;   // Combat: hidden (Cunning Action) since this round
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;

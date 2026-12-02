@@ -24,6 +24,9 @@ struct InventoryScreen {
 struct AbilityPrompt {
     bool open = false;
     int firstPick = -1; // 0-5 once the first of two picks is made
+    // Fighter: Y opens the Fighting Style choice while one is waiting; 1-4 pick from
+    // dungeon::fightingStyles() (Entities/FightingStyle.h).
+    bool styleOpen = false;
 };
 
 // The shop screen's view state, while trading: which list (buy or sell) and which line.

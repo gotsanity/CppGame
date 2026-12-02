@@ -87,6 +87,18 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     if (pressed(bonusAttack_)) {
         commands.emplace_back(TargetAttackCommand{Hand::Off});
     }
+    if (pressed(secondWind_)) {
+        commands.emplace_back(SecondWindCommand{});
+    }
+    if (pressed(actionSurge_)) {
+        commands.emplace_back(ActionSurgeCommand{});
+    }
+    if (pressed(hide_)) {
+        commands.emplace_back(CunningActionCommand{CunningAction::Hide});
+    }
+    if (pressed(dash_)) {
+        commands.emplace_back(CunningActionCommand{CunningAction::Dash});
+    }
 
     bool changed = false;
     for (Key& key : wasd_) {

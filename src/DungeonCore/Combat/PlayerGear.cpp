@@ -2,6 +2,7 @@
 
 #include "Combat/TurnBudget.h"
 #include "Core/Abilities.h"
+#include "Entities/FightingStyle.h"
 
 #include <algorithm>
 
@@ -10,6 +11,11 @@ namespace dungeon {
 namespace {
 
 constexpr int mediumArmourDexterityCap = 2;
+// Fighting Style bonuses (Entities/FightingStyle.h).
+constexpr int defenseBonus = 1;
+constexpr int duelingDamageBonus = 2;
+constexpr int archeryAttackBonus = 2;
+constexpr int greatWeaponRerollAtOrBelow = 2;
 
 const ItemDefinition* equipped(
     const PlayerCharacter& character, const std::vector<ItemDefinition>& items, EquipmentSlot slot)
@@ -44,6 +50,36 @@ void forEachEquippedEffect(
                 use(properties[property].effect);
             }
         }
+    }
+}
+
+// The chosen Fighting Style's effect on an attack with weapon `stats` in `hand` (Entities/
+// FightingStyle.h): Archery +2 to hit with a ranged weapon; Dueling +2 damage with a melee weapon
+// in the main hand and no weapon in the off hand (a shield is fine), not held in two hands;
+// Great Weapon Fighting rerolls 1s and 2s on the damage dice of a melee weapon held in two hands
+// (two-handed, or versatile with the off hand empty).
+void applyFightingStyle(const PlayerCharacter& character, const ItemDefinition* offHand, const WeaponStats& stats,
+    Hand hand, DiceExpression& damage, AttackProfile& profile)
+{
+    if (stats.ranged) {
+        if (character.hasFeature(fighting_style::archery)) {
+            profile.attackBonus += archeryAttackBonus;
+        }
+        return;
+    }
+    if (hand != Hand::Main) {
+        return;
+    }
+    const bool twoHands = stats.twoHanded || (stats.versatile && offHand == nullptr);
+    if (twoHands) {
+        if (character.hasFeature(fighting_style::greatWeapon)) {
+            profile.rerollDamageDiceAtOrBelow = greatWeaponRerollAtOrBelow;
+        }
+        return;
+    }
+    const bool offHandWeapon = offHand != nullptr && offHand->weapon.has_value();
+    if (!offHandWeapon && character.hasFeature(fighting_style::dueling)) {
+        damage.modifier += duelingDamageBonus;
     }
 }
 
@@ -82,6 +118,9 @@ int playerArmourClass(const PlayerCharacter& character, const std::vector<ItemDe
         case ArmourCategory::Shield: break;
         }
         armourClass += enhancementIn(character, EquipmentSlot::Armour);
+        if (stats.category != ArmourCategory::Shield && character.hasFeature(fighting_style::defense)) {
+            armourClass += defenseBonus; // Fighting Style: Defense
+        }
     }
     if (const ItemDefinition* shield = equipped(character, items, EquipmentSlot::OffHand);
         shield && shield->armour && shield->armour->category == ArmourCategory::Shield) {
@@ -117,6 +156,7 @@ PlayerWeaponAttack playerWeaponAttack(const PlayerCharacter& character, const st
         if (stats.versatile && hand == Hand::Main && !character.equipment.in(EquipmentSlot::OffHand)) {
             damage = *stats.versatile;
         }
+        attack.finesse = stats.finesse;
         if (stats.reach) {
             attack.reach = 2;
         }
@@ -127,6 +167,8 @@ PlayerWeaponAttack playerWeaponAttack(const PlayerCharacter& character, const st
             attack.ammoName = items[stats.ranged->ammoItem].name;
         }
         attack.profile.disadvantage = stats.heavy && character.small;
+        applyFightingStyle(
+            character, equipped(character, items, EquipmentSlot::OffHand), stats, hand, damage, attack.profile);
     }
     // A magic weapon: its +N to hit and damage, and the properties that act on a hit.
     int enhancement = 0;
@@ -141,10 +183,10 @@ PlayerWeaponAttack playerWeaponAttack(const PlayerCharacter& character, const st
             if (property.effect.onHitDamage) {
                 attack.onHitDamage.push_back({property.name, *property.effect.onHitDamage});
             }
-            attack.lifeStealPercent += property.effect.lifeStealPercent;
+                attack.lifeStealPercent += property.effect.lifeStealPercent;
         }
     }
-    attack.profile.attackBonus = modifier + character.proficiencyBonus + enhancement;
+    attack.profile.attackBonus += modifier + character.proficiencyBonus + enhancement;
     attack.profile.rerollNaturalOnes = character.trait.rerollNaturalOnes; // Halfling Lucky
     // Two-weapon fighting: the off hand adds no positive modifier to damage (a negative one counts).
     damage.modifier += (hand == Hand::Off ? std::min(modifier, 0) : modifier) + enhancement;

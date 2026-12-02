@@ -228,6 +228,30 @@ TEST(MagicItems, FlamingAddsFireDamageOnAHit)
     EXPECT_EQ(fight.dice.pending(), 0u);
 }
 
+TEST(MagicItems, FlamingAddsFireDamageToEveryHitOfExtraAttack)
+{
+    StagedFight fight = magicFight();
+    PlayerCharacter fighter = plainHero();
+    fighter.level = 5;
+    fighter.features.push_back({5, "extra_attack", "Extra Attack"});
+    fight.game.setPlayerCharacter(fighter);
+    giveAndEquip(fight.game, "longsword", ItemMagic{0, {"flaming"}}, "Longsword (Flaming)");
+    startFight(fight);
+    fight.dice.forceD20(15); // first strike
+    fight.dice.forceDie(8, 4);
+    fight.dice.forceDie(6, 5);
+    fight.dice.forceD20(14); // second strike
+    fight.dice.forceDie(8, 2);
+    fight.dice.forceDie(6, 3);
+
+    fight.game.submit(AttackCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains("Flaming: +5 fire damage (1d6: 5)."));
+    EXPECT_THAT(fight.game.messages(), Contains("Flaming: +3 fire damage (1d6: 3)."));
+    EXPECT_EQ(goblinHitPoints(fight.game), 10); // 30 - (4 + 3 + 5) - (2 + 3 + 3)
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
 TEST(MagicItems, FlamingDiceAreDoubledOnACritical)
 {
     StagedFight fight = magicFight();
