@@ -4,6 +4,14 @@
   "chordWindowMs": 60,
   "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
   "revealRadius": 3,
+  "monsterAi": { "keepDistance": 4, "fleeBelowPercent": 25 },
+  "monsterScaling": {
+    "depthsPerChallengeRating": 2,
+    "boostEveryFloors": 3,
+    "hitPointsPerBoost": 5,
+    "toHitPerBoost": 1,
+    "armourClassPerBoost": 1
+  },
   "floor": {
     "width": 160,
     "height": 60,

@@ -1,7 +1,7 @@
 {
   "monsters": [
     {
-      "id": "rat", "name": "Giant Rat", "glyph": "r",
+      "id": "rat", "name": "Giant Rat", "glyph": "r", "cr": "1/8", "ai": "brute", "cowardly": true,
       "stats": { "hitPoints": 7, "armourClass": 12, "speed": 30,
                  "abilities": { "str": 7, "dex": 15, "con": 11, "int": 2, "wis": 10, "cha": 4 } },
       "attack": { "name": "Bite", "toHit": 4, "damage": "1d4+2" },
@@ -9,26 +9,92 @@
       "wanderIntervalMs": { "min": 400, "max": 700 }
     },
     {
-      "id": "kobold", "name": "Kobold", "glyph": "k",
+      "id": "kobold", "name": "Kobold", "glyph": "k", "cr": "1/8", "ai": "skirmisher", "cowardly": true,
       "stats": { "hitPoints": 5, "armourClass": 12, "speed": 30,
                  "abilities": { "str": 7, "dex": 15, "con": 9, "int": 8, "wis": 7, "cha": 8 } },
       "attack": { "name": "Dagger", "toHit": 4, "damage": "1d4+2" },
+      "rangedAttack": { "name": "Sling", "toHit": 4, "damage": "1d4+2", "range": 30 },
       "detectionRadius": 6
     },
     {
-      "id": "goblin", "name": "Goblin", "glyph": "g",
+      "id": "goblin", "name": "Goblin", "glyph": "g", "cr": "1/4", "ai": "skirmisher", "cowardly": true,
       "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
                  "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
       "attack": { "name": "Scimitar", "toHit": 4, "damage": "1d6+2" },
+      "rangedAttack": { "name": "Shortbow", "toHit": 4, "damage": "1d6+2", "range": 80 },
       "detectionRadius": 6
     },
     {
-      "id": "skeleton", "name": "Skeleton", "glyph": "s",
+      "id": "skeleton", "name": "Skeleton", "glyph": "s", "cr": "1/4", "ai": "brute",
       "stats": { "hitPoints": 13, "armourClass": 13, "speed": 30,
                  "abilities": { "str": 10, "dex": 14, "con": 15, "int": 6, "wis": 8, "cha": 5 } },
       "attack": { "name": "Shortsword", "toHit": 4, "damage": "1d6+2" },
+      "rangedAttack": { "name": "Shortbow", "toHit": 4, "damage": "1d6+2", "range": 80 },
       "detectionRadius": 5,
       "wanderIntervalMs": { "min": 700, "max": 1000 }
+    },
+    {
+      "id": "zombie", "name": "Zombie", "glyph": "z", "cr": "1/4", "ai": "brute",
+      "stats": { "hitPoints": 22, "armourClass": 8, "speed": 20,
+                 "abilities": { "str": 13, "dex": 6, "con": 16, "int": 3, "wis": 6, "cha": 5 } },
+      "attack": { "name": "Slam", "toHit": 3, "damage": "1d6+1" },
+      "detectionRadius": 4,
+      "wanderIntervalMs": { "min": 900, "max": 1400 }
+    },
+    {
+      "id": "orc", "name": "Orc", "glyph": "o", "cr": "1/2", "ai": "brute",
+      "stats": { "hitPoints": 15, "armourClass": 13, "speed": 30,
+                 "abilities": { "str": 16, "dex": 12, "con": 16, "int": 7, "wis": 11, "cha": 10 } },
+      "attack": { "name": "Greataxe", "toHit": 5, "damage": "1d12+3" },
+      "rangedAttack": { "name": "Javelin", "toHit": 5, "damage": "1d6+3", "range": 30 },
+      "detectionRadius": 6
+    },
+    {
+      "id": "gnoll", "name": "Gnoll", "glyph": "n", "cr": "1/2", "ai": "brute",
+      "stats": { "hitPoints": 22, "armourClass": 15, "speed": 30,
+                 "abilities": { "str": 14, "dex": 12, "con": 11, "int": 6, "wis": 10, "cha": 7 } },
+      "attack": { "name": "Spear", "toHit": 4, "damage": "1d6+2" },
+      "rangedAttack": { "name": "Longbow", "toHit": 3, "damage": "1d8+1", "range": 150 },
+      "detectionRadius": 6
+    },
+    {
+      "id": "giant_spider", "name": "Giant Spider", "glyph": "S", "cr": "1", "ai": "brute",
+      "stats": { "hitPoints": 26, "armourClass": 14, "speed": 30,
+                 "abilities": { "str": 14, "dex": 16, "con": 12, "int": 2, "wis": 11, "cha": 4 } },
+      "attack": { "name": "Bite", "toHit": 5, "damage": "1d8+3" },
+      "detectionRadius": 7
+    },
+    {
+      "id": "ghoul", "name": "Ghoul", "glyph": "G", "cr": "1", "ai": "brute",
+      "stats": { "hitPoints": 22, "armourClass": 12, "speed": 30,
+                 "abilities": { "str": 13, "dex": 15, "con": 10, "int": 7, "wis": 10, "cha": 6 } },
+      "attack": { "name": "Claws", "toHit": 4, "damage": "2d4+2" },
+      "detectionRadius": 6
+    },
+    {
+      "id": "ogre", "name": "Ogre", "glyph": "O", "cr": "2", "ai": "brute",
+      "stats": { "hitPoints": 59, "armourClass": 11, "speed": 40,
+                 "abilities": { "str": 19, "dex": 8, "con": 16, "int": 5, "wis": 7, "cha": 7 } },
+      "attack": { "name": "Greatclub", "toHit": 6, "damage": "2d8+4" },
+      "rangedAttack": { "name": "Javelin", "toHit": 6, "damage": "2d6+4", "range": 30 },
+      "detectionRadius": 5,
+      "wanderIntervalMs": { "min": 800, "max": 1200 }
+    },
+    {
+      "id": "cultist_mage", "name": "Cultist Mage", "glyph": "c", "cr": "2", "ai": "caster", "cowardly": true,
+      "stats": { "hitPoints": 33, "armourClass": 13, "speed": 30,
+                 "abilities": { "str": 11, "dex": 14, "con": 12, "int": 10, "wis": 13, "cha": 14 } },
+      "attack": { "name": "Dagger", "toHit": 4, "damage": "1d4+2" },
+      "spell": { "name": "Spiritual Weapon", "toHit": 4, "damage": "1d8+2", "range": 60 },
+      "detectionRadius": 6
+    },
+    {
+      "id": "hobgoblin_captain", "name": "Hobgoblin Captain", "glyph": "H", "cr": "3", "ai": "brute",
+      "stats": { "hitPoints": 39, "armourClass": 17, "speed": 30,
+                 "abilities": { "str": 15, "dex": 14, "con": 14, "int": 12, "wis": 10, "cha": 13 } },
+      "attack": { "name": "Greatsword", "toHit": 4, "damage": "2d6+2" },
+      "rangedAttack": { "name": "Javelin", "toHit": 4, "damage": "1d6+2", "range": 30 },
+      "detectionRadius": 6
     }
   ]
 }
