@@ -138,6 +138,38 @@ void drawInventory(console::ScreenBuffer& frame, const Snapshot& snapshot, const
         "W/S: select  E: use/equip  R: equip off hand  X: drop  1-7: unequip  I/Esc: close", console::colour::darkGrey);
 }
 
+// The casting menu, in place of the map view: the spells castable now, numbered for 1-9.
+void drawSpellMenu(console::ScreenBuffer& frame, const Snapshot& snapshot)
+{
+    const ScreenRect& area = layout::map;
+    const SpellcastingView& magic = *snapshot.spellcasting;
+    textIn(frame, area, 1,
+        "Spells (" + magic.ability + ": save DC " + std::to_string(magic.saveDc) + ", spell attack +"
+            + std::to_string(magic.attackBonus) + ")",
+        console::colour::white);
+    if (magic.spells.empty()) {
+        textIn(frame, area, 3, "You know no spells you can cast.", console::colour::darkGrey);
+    }
+    for (std::size_t i = 0; i < magic.spells.size() && i < 9; ++i) {
+        const SpellView& spell = magic.spells[i];
+        std::string line = std::to_string(i + 1) + ") " + spell.name + "  ["
+            + (spell.level == 0 ? std::string{"cantrip"} : "level " + std::to_string(spell.level)) + "]";
+        if (spell.bonusAction) {
+            line += " bonus action";
+        }
+        if (spell.area) {
+            line += " 3x3 area";
+        }
+        if (!spell.description.empty()) {
+            line += "  " + spell.description;
+        }
+        textIn(frame, area, 3 + static_cast<int>(i), line,
+            spell.slotAvailable ? console::colour::white : console::colour::darkGrey);
+    }
+    textIn(frame, area, area.height - 1,
+        std::string{"1-9: cast  C: close"} + (magic.turnUndead ? "  T: Turn Undead" : ""), console::colour::darkGrey);
+}
+
 // The merchant's shop, in place of the map view: the buy list (the merchant's stock) or the sell
 // list (your pack, at what the merchant pays), the cursor's line highlighted.
 void drawShop(console::ScreenBuffer& frame, const Snapshot& snapshot, const ShopScreen& screen)
@@ -290,6 +322,10 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
     for (const LimitedResource& resource : stats.resources) {
         textIn(frame, area, row++, resource.name + " " + std::to_string(resource.uses) + "/" + std::to_string(resource.maximum), value);
     }
+    if (snapshot.spellcasting) {
+        textIn(frame, area, row++,
+            std::string{"C: spells"} + (snapshot.spellcasting->turnUndead ? "  T: turn undead" : ""), console::colour::cyan);
+    }
     textIn(frame, area, row++, "Depth " + std::to_string(stats.depth), value);
     textIn(frame, area, row++, "Gold  " + std::to_string(stats.gold), value);
     drawAbilityPrompt(frame, stats, prompt, row);
@@ -381,7 +417,8 @@ void drawDeathScreen(console::ScreenBuffer& frame, const Snapshot& snapshot, con
 } // namespace
 
 void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages,
-    const InventoryScreen& inventory, const ShopScreen& shop, const AbilityPrompt& abilityPrompt)
+    const InventoryScreen& inventory, const ShopScreen& shop, const AbilityPrompt& abilityPrompt,
+    const SpellMenu& spellMenu)
 {
     frame.clear();
     if (snapshot.mode == GameMode::Dead) {
@@ -393,6 +430,9 @@ void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std:
     }
     else if (inventory.open) {
         drawInventory(frame, snapshot, inventory);
+    }
+    else if (spellMenu.open && snapshot.spellcasting && !snapshot.targeting) {
+        drawSpellMenu(frame, snapshot);
     }
     else {
         drawMap(frame, snapshot);

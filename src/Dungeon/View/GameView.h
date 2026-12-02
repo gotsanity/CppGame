@@ -29,6 +29,13 @@ struct AbilityPrompt {
     bool styleOpen = false;
 };
 
+// The casting menu (the exe's own state): C opens it for a caster; 1-9 cast the spell on that
+// line (a spell at a creature then opens targeting); C or another menu closes it. T uses Turn
+// Undead (Channel Divinity) directly.
+struct SpellMenu {
+    bool open = false;
+};
+
 // The shop screen's view state, while trading: which list (buy or sell) and which line.
 struct ShopScreen {
     bool selling = false;
@@ -41,6 +48,7 @@ struct ShopScreen {
 // screen open, the inventory replaces the map view; while trading, the shop does.
 // No game rules here: it only reads what the facade exposes.
 void drawGame(console::ScreenBuffer& frame, const Snapshot& snapshot, const std::vector<std::string>& messages,
-    const InventoryScreen& inventory = {}, const ShopScreen& shop = {}, const AbilityPrompt& abilityPrompt = {});
+    const InventoryScreen& inventory = {}, const ShopScreen& shop = {}, const AbilityPrompt& abilityPrompt = {},
+    const SpellMenu& spellMenu = {});
 
 } // namespace dungeon::view
