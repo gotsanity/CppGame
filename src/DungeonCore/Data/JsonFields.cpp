@@ -43,6 +43,11 @@ JsonFields::JsonFields(const nlohmann::json& object, std::string file, std::stri
 {
 }
 
+bool JsonFields::has(std::string_view key) const
+{
+    return object_.contains(key);
+}
+
 int JsonFields::requiredInt(std::string_view key) const
 {
     const nlohmann::json& value = required(key);
