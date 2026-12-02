@@ -142,6 +142,15 @@ struct ConfirmTargetCommand {};
 // While targeting, every other command but PauseCommand is ignored, and time stands still.
 struct CancelTargetingCommand {};
 
+// Exploring: take this floor's short rest, spending up to `hitDice` hit dice one at a time (each
+// heals d<class hit die> + CON modifier, at least 0); without a number, dice are spent until HP is
+// full or none are left. Spending none still rests (short-rest resources recharge). Refused (with
+// a log line) while any monster is aware of you, outside exploration, or if this floor's rest
+// has been taken. One per floor; descending (a long rest) gives a new one.
+struct ShortRestCommand {
+    std::optional<int> hitDice;
+};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -163,6 +172,7 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
+    ShortRestCommand,
     TargetAttackCommand,
     NextTargetCommand,
     PreviousTargetCommand,

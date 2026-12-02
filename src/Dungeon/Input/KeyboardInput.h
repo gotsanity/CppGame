@@ -17,8 +17,8 @@ namespace dungeon::input {
 // (the facade repeats it at the movement interval), StopMovingCommand when all keys are released.
 // P toggles pause; the '.'/'>' key descends; F attacks (choosing a target when more than one is
 // valid, see setTargeting); Space ends the turn in combat; B makes the off-hand (bonus action)
-// attack, choosing likewise; G picks up; I opens the
-// inventory screen; Esc requests quit.
+// attack, choosing likewise; G picks up; R takes the floor's short rest (hit dice until HP is
+// full); I opens the inventory screen; Esc requests quit.
 //
 // While the inventory screen is open (setInventoryOpen), WASD don't move: W/S, E (use or
 // equip), R (equip in the off hand), X (drop), 1-7 (unequip that equipment slot) and I/Esc
@@ -93,6 +93,7 @@ private:
     Key attack_{'F'};
     Key endTurn_{0x20}; // VK_SPACE
     Key pickUp_{'G'};
+    Key shortRest_{'R'}; // short rest: spends hit dice until HP is full
     Key inventory_{'I'};
     Key escape_{0x1B}; // VK_ESCAPE
     Key use_{'E'};
