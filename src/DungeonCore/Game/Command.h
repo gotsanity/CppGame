@@ -21,9 +21,14 @@ struct StopMovingCommand {};
 // Toggle pause. While paused, ticks don't advance the real-time simulation and moves are ignored.
 struct PauseCommand {};
 
+// Take the down-stair the player is standing on: the current floor is discarded and a new one
+// is generated one level deeper. Refused anywhere but on the down-stair.
+struct DescendCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
-    PauseCommand>;
+    PauseCommand,
+    DescendCommand>;
 
 } // namespace dungeon
