@@ -45,13 +45,19 @@ private:
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);
+    void handle(const DescendCommand& command);
 
+    // Generates the floor at `depth` (seeded from the run seed + depth), replacing the current
+    // one, and puts the player on its start square. The one place floors are created.
+    void enterFloor(int depth);
     void advanceOneTick();
     void stepPlayer(Direction direction, bool reportBump);
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
     std::unique_ptr<FloorGenerator> generator_;
+    std::uint64_t runSeed_; // every floor's seed derives from this and its depth
+    int depth_ = 1;         // the depth rating: the current floor's level, starting at 1
     Floor floor_;
     Position player_;
     std::uint64_t tick_ = 0;
