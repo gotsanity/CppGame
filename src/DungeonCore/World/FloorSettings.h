@@ -24,6 +24,15 @@ struct FloorSettings {
         friend bool operator==(const Rooms&, const Rooms&) = default;
     } rooms;
 
+    // Cellular-automata caves.
+    struct Caves {
+        int fillPercent = 45;     // chance each square starts as rock, before smoothing
+        int smoothingPasses = 4;  // cellular-automata steps (a square becomes rock with 5+ rock neighbours)
+        int regionSize = 20;      // side of the square sectors the open ground is split into as Cave regions
+
+        friend bool operator==(const Caves&, const Caves&) = default;
+    } caves;
+
     friend bool operator==(const FloorSettings&, const FloorSettings&) = default;
 };
 
