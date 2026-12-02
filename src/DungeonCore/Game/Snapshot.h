@@ -35,6 +35,8 @@ struct FloorItemView {
     Position position;
     int quantity = 1; // gold: the number of gold pieces
     bool gold = false;
+    int enhancement = 0;                 // a magic item's +N (the name shows it too)
+    std::vector<std::string> properties; // a magic item's property names (the name shows them too)
 };
 
 // One inventory slot (Snapshot::inventory[i] is slot i, as UseItemCommand/DropItemCommand use).
@@ -45,6 +47,9 @@ struct InventorySlotView {
     int quantity = 1;
     bool usable = false; // UseItemCommand does something with it (a potion)
     bool equippable = false; // EquipCommand can wear or wield it
+    // Its magic in words, e.g. "+1 to hit and damage; Flaming: +1d6 fire damage on a hit"
+    // ("" for a mundane item). The name shows the +N and every property too.
+    std::string description;
 };
 
 // One thing the merchant sells.
@@ -53,7 +58,8 @@ struct ShopOfferView {
     char glyph = '?';
     ItemKind kind = ItemKind::Misc;
     int quantity = 1; // how many the merchant has left
-    int price = 0;    // gold for one
+    int price = 0;    // gold for one (magic adds to it)
+    std::string description; // its magic in words, as InventorySlotView::description
 };
 
 // The merchant's shop, while trading (Merchant mode).

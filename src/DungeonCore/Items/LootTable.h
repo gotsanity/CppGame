@@ -3,6 +3,7 @@
 #include "Core/Dice.h"
 #include "Core/RandomSource.h"
 #include "Items/Item.h"
+#include "Items/MagicItems.h"
 
 #include <cstddef>
 #include <functional>
@@ -29,11 +30,13 @@ struct LootTable {
     std::vector<LootEntry> items;       // which item, by weight
 };
 
-// Every drop table: one per monster id, and a fallback for monsters without their own.
-// Depth-scaled tables extend this (the lookup can take the depth too).
+// Every drop table: one per monster id, and a fallback for monsters without their own. Which
+// item drops comes from these; how magic it is comes from the depth bands in `magic`
+// (Items/MagicItems.h), which the merchant's stock rolls on too.
 struct LootTables {
     LootTable fallback;
     std::map<std::string, LootTable, std::less<>> byMonster;
+    MagicLoot magic; // loot.json "magic" (optional: without it nothing is magic)
 
     const LootTable& forMonster(std::string_view monsterId) const
     {

@@ -13,9 +13,9 @@ namespace dungeon {
 namespace {
 
 // "the Dagger", or "3 x Potion of Healing" for more than one.
-std::string describeItem(const ItemDefinition& definition, int quantity)
+std::string describeItem(const std::string& name, int quantity)
 {
-    return quantity == 1 ? "the " + definition.name : std::to_string(quantity) + " x " + definition.name;
+    return quantity == 1 ? "the " + name : std::to_string(quantity) + " x " + name;
 }
 
 } // namespace
@@ -31,6 +31,63 @@ std::size_t Game::itemDefinitionFor(std::string_view itemId, int quantity) const
         throw std::invalid_argument{"bad quantity " + std::to_string(quantity) + " for item " + found->id};
     }
     return static_cast<std::size_t>(found - content_.items.begin());
+}
+
+Item Game::magicItemFor(std::string_view itemId, const ItemMagic& magic) const
+{
+    Item item{itemDefinitionFor(itemId, 1), 1};
+    item.enhancement = magic.enhancement;
+    for (const std::string& id : magic.properties) {
+        const auto found = std::find_if(content_.properties.begin(), content_.properties.end(),
+            [&](const PropertyDefinition& property) { return property.id == id; });
+        if (found == content_.properties.end()) {
+            throw std::invalid_argument{"unknown property id: " + id};
+        }
+        item.properties.push_back(static_cast<std::size_t>(found - content_.properties.begin()));
+    }
+    std::sort(item.properties.begin(), item.properties.end());
+    if (const std::string problem = magicProblem(item, content_.items[item.definition], content_.properties);
+        !problem.empty()) {
+        throw std::invalid_argument{"invalid magic item " + std::string{itemId} + ": " + problem};
+    }
+    return item;
+}
+
+std::string Game::itemNameOf(const Item& item) const
+{
+    return itemName(item, content_.items[item.definition], content_.properties);
+}
+
+std::string Game::itemDescriptionOf(const Item& item) const
+{
+    return itemDescription(item, content_.items[item.definition], content_.properties);
+}
+
+int Game::itemValueOf(const Item& item) const
+{
+    return itemValue(item, content_.items[item.definition], content_.properties, content_.loot.magic);
+}
+
+void Game::rollMagicOnto(std::vector<Item>& items, RandomSource& random) const
+{
+    for (Item& item : items) {
+        rollMagic(item, content_.items[item.definition], content_.loot.magic, content_.properties, depth_, random);
+    }
+}
+
+int Game::placeItem(std::string_view itemId, Position position, const ItemMagic& magic)
+{
+    const Item item = magicItemFor(itemId, magic);
+    if (!floor_.isWalkable(position)) {
+        throw std::invalid_argument{"an item can only be placed on a walkable square"};
+    }
+    return addFloorItem(position, item);
+}
+
+bool Game::giveItem(std::string_view itemId, const ItemMagic& magic)
+{
+    const Item item = magicItemFor(itemId, magic);
+    return inventory_.add(item, content_.items[item.definition]);
 }
 
 int Game::placeItem(std::string_view itemId, Position position, int quantity)
@@ -83,12 +140,17 @@ void Game::pickUpHere(bool reportNothing)
             continue;
         }
         const ItemDefinition& definition = content_.items[floorItem.item.definition];
+        const std::string name = itemNameOf(floorItem.item);
         if (!inventory_.add(floorItem.item, definition)) {
             left.push_back(floorItem);
-            log_.add("Your pack is full: you leave the " + definition.name + ".");
+            log_.add("Your pack is full: you leave the " + name + ".");
             continue;
         }
-        log_.add("You pick up " + describeItem(definition, floorItem.item.quantity) + ".");
+        log_.add("You pick up " + describeItem(name, floorItem.item.quantity) + ".");
+        // No identification: every property shows the moment you pick the item up.
+        if (const std::string magic = itemDescriptionOf(floorItem.item); !magic.empty()) {
+            log_.add(name + ": " + magic + ".");
+        }
     }
     floorItems_ = std::move(left);
     if (!found && reportNothing) {
@@ -98,12 +160,19 @@ void Game::pickUpHere(bool reportNothing)
 
 void Game::dropLoot(const Monster& monster)
 {
-    const LootDrop drop = rollLoot(content_.loot.forMonster(definitionOf(monster).id), *random_);
+    dropLootFor(definitionOf(monster).id, monster.position);
+}
+
+void Game::dropLootFor(std::string_view monsterId, Position position)
+{
+    // The table's draws (Items/LootTable.h), then each item's magic (Items/MagicItems.h).
+    LootDrop drop = rollLoot(content_.loot.forMonster(monsterId), *random_);
+    rollMagicOnto(drop.items, *random_);
     if (drop.gold > 0) {
-        placeGold(monster.position, drop.gold);
+        placeGold(position, drop.gold);
     }
     for (const Item& item : drop.items) {
-        addFloorItem(monster.position, item);
+        addFloorItem(position, item);
     }
 }
 
@@ -154,7 +223,7 @@ void Game::handle(const DropItemCommand& command)
     }
     const Item dropped = inventory_.take(command.slot, inventory_.at(command.slot).quantity);
     addFloorItem(player_, dropped);
-    log_.add("You drop " + describeItem(content_.items[dropped.definition], dropped.quantity) + ".");
+    log_.add("You drop " + describeItem(itemNameOf(dropped), dropped.quantity) + ".");
 }
 
 std::vector<FloorItemView> Game::floorItemViews() const
@@ -175,7 +244,11 @@ std::vector<FloorItemView> Game::floorItemViews() const
         }
         else {
             const ItemDefinition& definition = content_.items[floorItem.item.definition];
-            view.name = definition.name;
+            view.name = itemNameOf(floorItem.item);
+            view.enhancement = floorItem.item.enhancement;
+            for (const std::size_t property : floorItem.item.properties) {
+                view.properties.push_back(content_.properties[property].name);
+            }
             view.glyph = definition.glyph;
             view.quantity = floorItem.item.quantity;
         }
@@ -189,8 +262,10 @@ std::vector<InventorySlotView> Game::inventoryView() const
     std::vector<InventorySlotView> views;
     for (const Item& item : inventory_.slots()) {
         const ItemDefinition& definition = content_.items[item.definition];
-        views.push_back(InventorySlotView{definition.name, definition.glyph, definition.kind, item.quantity,
-            definition.effect.has_value(), defaultSlotFor(definition, character_.equipment).has_value()});
+        InventorySlotView view{itemNameOf(item), definition.glyph, definition.kind, item.quantity,
+            definition.effect.has_value(), defaultSlotFor(definition, character_.equipment).has_value()};
+        view.description = itemDescriptionOf(item);
+        views.push_back(std::move(view));
     }
     return views;
 }

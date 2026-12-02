@@ -26,7 +26,7 @@ void Game::handle(const CunningActionCommand& command)
     }
     switch (command.action) {
     case CunningAction::Dash: {
-        const int squares = character_.speed / TurnBudget::feetPerSquare;
+        const int squares = playerSpeed(character_, content_.properties) / TurnBudget::feetPerSquare;
         encounter_->budget().addMovement(squares);
         log_.add("Cunning Action: you dash (+" + std::to_string(squares) + " squares of movement).");
         break;

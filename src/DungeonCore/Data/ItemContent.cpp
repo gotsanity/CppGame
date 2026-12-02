@@ -228,10 +228,172 @@ std::vector<ItemDefinition> parseItems(const JsonFields& fields)
     return items;
 }
 
+namespace {
+
+DamageType damageTypeAt(const JsonFields& fields, std::string_view key, const std::string& name)
+{
+    const std::optional<DamageType> type = parseDamageType(name);
+    if (!type) {
+        fields.fail(key, "unknown damage type \"" + name + "\" (expected a 5e type such as fire or poison)");
+    }
+    return *type;
+}
+
+int nonNegativeInt(const JsonFields& fields, std::string_view key)
+{
+    const int value = fields.requiredInt(key);
+    if (value < 0) {
+        fields.fail(key, "must not be negative, got " + std::to_string(value));
+    }
+    return value;
+}
+
+PropertyEffect parsePropertyEffect(const JsonFields& fields)
+{
+    PropertyEffect effect;
+    if (fields.has("onHitDamage")) {
+        const JsonFields damage = fields.requiredObject("onHitDamage");
+        effect.onHitDamage = OnHitDamage{damage.requiredDice("dice"), damageTypeAt(damage, "type", damage.requiredString("type"))};
+    }
+    if (fields.has("lifeStealPercent")) {
+        effect.lifeStealPercent = fields.requiredPositiveInt("lifeStealPercent");
+        if (effect.lifeStealPercent > 100) {
+            fields.fail("lifeStealPercent", "must be at most 100, got " + std::to_string(effect.lifeStealPercent));
+        }
+    }
+    if (fields.has("speedBonus")) {
+        effect.speedBonus = fields.requiredPositiveInt("speedBonus");
+    }
+    if (fields.has("armourClassBonus")) {
+        effect.armourClassBonus = fields.requiredPositiveInt("armourClassBonus");
+    }
+    if (fields.has("resistances")) {
+        const std::vector<std::string> names = fields.requiredStringArray("resistances");
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            effect.resistances.push_back(damageTypeAt(fields, "resistances[" + std::to_string(i) + "]", names[i]));
+        }
+    }
+    return effect;
+}
+
+PropertyDefinition parseProperty(const JsonFields& fields)
+{
+    PropertyDefinition property;
+    property.id = fields.requiredString("id");
+    property.name = fields.requiredString("name");
+    const std::vector<std::string> kinds = fields.requiredStringArray("kinds");
+    if (kinds.empty()) {
+        fields.fail("kinds", "needs at least one item kind");
+    }
+    for (std::size_t i = 0; i < kinds.size(); ++i) {
+        const std::optional<ItemKind> kind = itemKindFromName(kinds[i]);
+        if (!kind || !canBeMagic(*kind)) {
+            fields.fail("kinds[" + std::to_string(i) + "]",
+                "\"" + kinds[i] + "\" can't carry magic (weapon, armour, shield, cloak, amulet or ring)");
+        }
+        property.kinds.push_back(*kind);
+    }
+    if (fields.has("minDepth")) {
+        property.minDepth = fields.requiredPositiveInt("minDepth");
+    }
+    if (fields.has("weight")) {
+        property.weight = fields.requiredPositiveInt("weight");
+    }
+    if (fields.has("value")) {
+        property.value = nonNegativeInt(fields, "value");
+    }
+    property.effect = parsePropertyEffect(fields.requiredObject("effect"));
+    const PropertyEffect& effect = property.effect;
+    if (!effect.onHitDamage && effect.lifeStealPercent == 0 && effect.speedBonus == 0 && effect.armourClassBonus == 0
+        && effect.resistances.empty()) {
+        fields.fail("effect", "needs at least one of onHitDamage, lifeStealPercent, speedBonus, armourClassBonus "
+                              "or resistances");
+    }
+    const bool weaponEffect = property.effect.onHitDamage || property.effect.lifeStealPercent > 0;
+    const bool onlyWeapons = std::all_of(
+        property.kinds.begin(), property.kinds.end(), [](ItemKind kind) { return kind == ItemKind::Weapon; });
+    if (weaponEffect && !onlyWeapons) {
+        fields.fail("kinds", "onHitDamage and lifeStealPercent only work on weapons");
+    }
+    return property;
+}
+
+std::vector<int> parseWeights(const JsonFields& fields, std::string_view key)
+{
+    const std::vector<int> weights = fields.requiredIntArray(key);
+    int total = 0;
+    for (std::size_t i = 0; i < weights.size(); ++i) {
+        if (weights[i] < 0) {
+            fields.fail(std::string{key} + "[" + std::to_string(i) + "]", "must not be negative");
+        }
+        total += weights[i];
+    }
+    if (total <= 0) {
+        fields.fail(key, "needs at least one weight above 0");
+    }
+    return weights;
+}
+
+MagicLoot parseMagicLoot(const JsonFields& fields)
+{
+    MagicLoot magic;
+    if (fields.has("valuePerEnhancement")) {
+        magic.valuePerEnhancement = nonNegativeInt(fields, "valuePerEnhancement");
+    }
+    for (const JsonFields& bandFields : fields.requiredObjectArray("bands")) {
+        MagicBand band;
+        band.minDepth = bandFields.requiredPositiveInt("minDepth");
+        band.chancePercent = bandFields.requiredInt("chancePercent");
+        if (band.chancePercent < 0 || band.chancePercent > 100) {
+            bandFields.fail("chancePercent", "must be between 0 and 100, got " + std::to_string(band.chancePercent));
+        }
+        if (bandFields.has("enhancementWeights")) {
+            band.enhancementWeights = parseWeights(bandFields, "enhancementWeights");
+            if (band.enhancementWeights.size() > static_cast<std::size_t>(Item::maxEnhancement) + 1) {
+                bandFields.fail("enhancementWeights", "has weights past +" + std::to_string(Item::maxEnhancement)
+                        + " (one weight each for +0..+" + std::to_string(Item::maxEnhancement)
+                        + "; magic bonuses are capped at +" + std::to_string(Item::maxEnhancement) + ")");
+            }
+        }
+        if (bandFields.has("propertyCountWeights")) {
+            band.propertyCountWeights = parseWeights(bandFields, "propertyCountWeights");
+        }
+        const bool duplicate = std::any_of(magic.bands.begin(), magic.bands.end(),
+            [&](const MagicBand& earlier) { return earlier.minDepth == band.minDepth; });
+        if (duplicate) {
+            bandFields.fail("minDepth", "another band already starts at depth " + std::to_string(band.minDepth));
+        }
+        magic.bands.push_back(std::move(band));
+    }
+    std::sort(magic.bands.begin(), magic.bands.end(),
+        [](const MagicBand& a, const MagicBand& b) { return a.minDepth < b.minDepth; });
+    return magic;
+}
+
+} // namespace
+
+std::vector<PropertyDefinition> parseProperties(const JsonFields& fields)
+{
+    std::vector<PropertyDefinition> properties;
+    for (const JsonFields& entry : fields.requiredObjectArray("properties")) {
+        PropertyDefinition property = parseProperty(entry);
+        const bool duplicate = std::any_of(properties.begin(), properties.end(),
+            [&](const PropertyDefinition& earlier) { return earlier.id == property.id; });
+        if (duplicate) {
+            entry.fail("id", "duplicate property id \"" + property.id + "\"");
+        }
+        properties.push_back(std::move(property));
+    }
+    return properties;
+}
+
 LootTables parseLoot(
     const JsonFields& fields, const std::vector<ItemDefinition>& items, const std::vector<MonsterDefinition>& monsters)
 {
     LootTables tables;
+    if (fields.has("magic")) {
+        tables.magic = parseMagicLoot(fields.requiredObject("magic"));
+    }
     if (fields.has("default")) {
         tables.fallback = parseLootTable(fields.requiredObject("default"), items);
     }

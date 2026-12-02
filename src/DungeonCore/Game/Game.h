@@ -87,6 +87,15 @@ public:
     // purchases, test staging). Returns false, adding nothing, when it needs a slot and the
     // inventory is full. Throws as placeItem for a bad id or quantity.
     bool giveItem(std::string_view itemId, int quantity = 1);
+    // As placeItem / giveItem with one magic item: `magic`'s +N and properties (by id). Throws
+    // std::invalid_argument for an unknown property id or an invalid magic item (a +N outside
+    // +0..+3, a +N on a kind that can't take one, a property the kind can't carry, a repeat).
+    int placeItem(std::string_view itemId, Position position, const ItemMagic& magic);
+    bool giveItem(std::string_view itemId, const ItemMagic& magic);
+    // Drops on `position` what a dying monster of `monsterId` would (its loot table, with magic
+    // rolled for the current depth), drawing from the run's RandomSource. Monster deaths use
+    // this; it is public for staging tests (e.g. sampling the loot of a depth).
+    void dropLootFor(std::string_view monsterId, Position position);
 
     // Where the merchant stands on the current floor, revealed or not; nullopt on floors without
     // one. Floors whose depth is a multiple of Settings::merchant.everyFloors get one
@@ -286,10 +295,20 @@ private:
     // Items (Items/): the orchestration is in GameItems.cpp.
     // Picks up everything on the player's square; `reportNothing` logs when there is nothing.
     void pickUpHere(bool reportNothing);
-    // A dead monster's drop (from its loot table) lands on its square.
+    // A dead monster's drop (from its loot table) lands on its square (dropLootFor).
     void dropLoot(const Monster& monster);
     // The item `itemId` names, after checking `quantity` suits it (throws std::invalid_argument).
     std::size_t itemDefinitionFor(std::string_view itemId, int quantity) const;
+    // Magic items (Items/MagicItems.h).
+    // One `itemId` carrying `magic`, validated (throws std::invalid_argument).
+    Item magicItemFor(std::string_view itemId, const ItemMagic& magic) const;
+    // The name shown for `item` everywhere ("Longsword +1 (Flaming)"), its magic in words ("" when
+    // mundane), and its price.
+    std::string itemNameOf(const Item& item) const;
+    std::string itemDescriptionOf(const Item& item) const;
+    int itemValueOf(const Item& item) const;
+    // Rolls depth-scaled magic onto freshly stocked or dropped items.
+    void rollMagicOnto(std::vector<Item>& items, RandomSource& random) const;
     // Puts `item` (or, with gold > 0, a pile of that much gold) on `position`; returns its id.
     int addFloorItem(Position position, const Item& item, int gold = 0);
     std::vector<FloorItemView> floorItemViews() const;

@@ -114,7 +114,7 @@ InitiativeEntry Game::rollInitiativeFor(int combatant)
 TurnBudget Game::turnBudgetFor(int combatant) const
 {
     if (combatant == playerCombatant) {
-        return TurnBudget::forSpeed(character_.speed);
+        return TurnBudget::forSpeed(playerSpeed(character_, content_.properties));
     }
     const auto found = std::find_if(
         monsters_.begin(), monsters_.end(), [&](const Monster& monster) { return monster.id == combatant; });
@@ -256,10 +256,14 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
     if (!result.hit) {
         return;
     }
-    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, character_.trait.resistances);
+    const std::vector<DamageType> resistances = playerResistances(character_, content_.properties);
+    const ResistedDamage taken = applyResistances(result.damage, attack->damageType, resistances);
     if (taken.resisted) {
-        log_.add(character_.trait.name + ": you resist the " + std::string{toString(*attack->damageType)}
-            + " damage (" + std::to_string(result.damage) + " halved to " + std::to_string(taken.damage) + ").");
+        const std::vector<DamageType>& racial = character_.trait.resistances;
+        const bool fromTrait = std::find(racial.begin(), racial.end(), *attack->damageType) != racial.end();
+        log_.add((fromTrait ? character_.trait.name + ": you" : std::string{"You"}) + " resist the "
+            + std::string{toString(*attack->damageType)} + " damage (" + std::to_string(result.damage)
+            + " halved to " + std::to_string(taken.damage) + ").");
     }
     character_.hitPoints = std::max(0, character_.hitPoints - taken.damage);
     if (character_.hitPoints == 0) {
@@ -273,7 +277,7 @@ void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
 
 void Game::playerAttack(Monster& target, Hand hand)
 {
-    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand);
+    const PlayerWeaponAttack attack = playerWeaponAttack(character_, content_.items, hand, content_.properties);
     if (attack.ammoItem && !ammoSlotFor(inventory_, *attack.ammoItem)) {
         log_.add("You have no " + attack.ammoName + " left for your " + attack.weaponName + ".");
         return;
@@ -352,6 +356,27 @@ void Game::strike(Monster& target, const PlayerWeaponAttack& attack, Hand hand)
         log_.add("Sneak Attack: +" + std::to_string(sneak.total) + " damage (" + toString(rolled) + ": "
             + describe(sneak) + ").");
         damage += sneak.total;
+    }
+    // Magic weapon properties on every hit: extra damage dice (doubled on a critical), then
+    // Vampiric on the total damage dealt.
+    if (result.hit) {
+        for (const PlayerWeaponAttack::OnHit& extra : attack.onHitDamage) {
+            const DiceRoll extraRoll = roll(extra.damage.dice, *random_, result.critical);
+            const int extraDamage = std::max(0, extraRoll.total);
+            damage += extraDamage;
+            log_.add(extra.property + ": +" + std::to_string(extraDamage) + " "
+                + std::string{toString(extra.damage.type)} + " damage (" + toString(extra.damage.dice)
+                + (result.critical ? " doubled" : "") + ": " + describe(extraRoll) + ").");
+        }
+        if (attack.lifeStealPercent > 0) {
+            const int dealt = std::min(damage, target.hitPoints);
+            const int healed = std::min(dealt * attack.lifeStealPercent / 100, character_.maxHitPoints - character_.hitPoints);
+            if (healed > 0) {
+                character_.hitPoints += healed;
+                log_.add("Your weapon drinks the " + definition.name + "'s life: you regain " + std::to_string(healed)
+                    + " hit points.");
+            }
+        }
     }
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight, maybe surprised.
@@ -493,7 +518,7 @@ void Game::handle(const AttackCommand& command)
 
 bool Game::inReach(const Monster& monster, Hand hand) const
 {
-    const int reach = playerWeaponAttack(character_, content_.items, hand).reach;
+    const int reach = playerWeaponAttack(character_, content_.items, hand, content_.properties).reach;
     const int distance = gridDistance(monster.position, player_);
     return distance <= reach && (distance <= 1 || hasLineOfSight(floor_, player_, monster.position));
 }
