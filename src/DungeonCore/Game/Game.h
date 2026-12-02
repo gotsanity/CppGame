@@ -209,8 +209,11 @@ private:
     // A spell's damage to a monster: wakes it (it joins the fight) and breaks turning. Returns
     // true if it is down to 0 HP; the caller kills it (killMonster) once the whole spell is done.
     bool damageMonsterWithSpell(Monster& target, int damage);
-    // Damage to the player from its own spell (resistances apply); it may die of it.
-    void damagePlayer(int damage, std::optional<DamageType> type, const std::string& source);
+    // Damage to the player (a monster's attack, its own area spell): resistances from race and gear
+    // apply (Combat/PlayerGear.h playerResistances). At 0 HP the player dies, `killer` going to the
+    // graveyard and the log saying "Killed by <killedBy>".
+    void damagePlayer(
+        int damage, std::optional<DamageType> type, const std::string& killer, const std::string& killedBy);
     // The player's saving throw with `ability` (proficiency if the class has it; Lucky applies).
     SavingThrowResult playerSavingThrow(Ability ability, int difficultyClass);
     std::optional<SpellcastingView> spellcastingView() const;
