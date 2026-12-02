@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Core/DamageType.h"
+
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace dungeon {
 
@@ -20,6 +23,12 @@ struct RacialTrait {
     // Easier surprise (Keen Senses): attacking a monster that has noticed the character but
     // hasn't yet had a turn in the fight still surprises it (Combat/Surprise.h).
     bool surprisesUnreadyFoes = false;
+    // Lucky (Halfling): a natural 1 on the character's attack roll is rerolled once, and the new
+    // roll stands (even another 1).
+    bool rerollNaturalOnes = false;
+    // Damage types the character resists: damage of these types is halved, rounding down
+    // (Dwarven Resilience: poison). Applied by Combat/Resistance.h.
+    std::vector<DamageType> resistances;
 };
 
 } // namespace dungeon

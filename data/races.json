@@ -13,7 +13,8 @@
       "abilityBonuses": { "con": 2, "wis": 1 },
       "trait": {
         "id": "dwarvenResilience", "name": "Dwarven Resilience",
-        "description": "Resistance to poison damage."
+        "description": "Resistance to poison damage: poison damage is halved.",
+        "resistances": ["poison"]
       }
     },
     {
@@ -30,7 +31,8 @@
       "abilityBonuses": { "dex": 2, "cha": 1 },
       "trait": {
         "id": "lucky", "name": "Lucky",
-        "description": "Reroll a natural 1 on an attack roll."
+        "description": "Reroll a natural 1 on an attack roll.",
+        "rerollNaturalOnes": true
       }
     }
   ]

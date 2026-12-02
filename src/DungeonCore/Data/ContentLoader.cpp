@@ -249,12 +249,25 @@ AbilityScores parseAbilities(const JsonFields& fields)
     return scores;
 }
 
+// A 5e damage type named by `key` (e.g. "poison"); `key` may be an array element ("x[2]").
+DamageType damageTypeNamed(const JsonFields& fields, std::string_view key, const std::string& name)
+{
+    const std::optional<DamageType> type = parseDamageType(name);
+    if (!type) {
+        fields.fail(key, "unknown damage type \"" + name + "\" (expected a 5e type such as poison or slashing)");
+    }
+    return *type;
+}
+
 MonsterAttack parseMonsterAttack(const JsonFields& fields)
 {
     MonsterAttack attack;
     attack.name = fields.requiredString("name");
     attack.toHit = fields.requiredInt("toHit");
     attack.damage = fields.requiredDice("damage");
+    if (fields.has("damageType")) {
+        attack.damageType = damageTypeNamed(fields, "damageType", fields.requiredString("damageType"));
+    }
     return attack;
 }
 
@@ -463,6 +476,15 @@ RacialTrait parseTrait(const JsonFields& fields)
     }
     if (fields.has("surprisesUnreadyFoes")) {
         trait.surprisesUnreadyFoes = fields.requiredBool("surprisesUnreadyFoes");
+    }
+    if (fields.has("rerollNaturalOnes")) {
+        trait.rerollNaturalOnes = fields.requiredBool("rerollNaturalOnes");
+    }
+    if (fields.has("resistances")) {
+        const std::vector<std::string> names = fields.requiredStringArray("resistances");
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            trait.resistances.push_back(damageTypeNamed(fields, "resistances[" + std::to_string(i) + "]", names[i]));
+        }
     }
     return trait;
 }
