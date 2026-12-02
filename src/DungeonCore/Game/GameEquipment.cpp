@@ -14,7 +14,7 @@ namespace dungeon {
 
 void Game::refreshArmourClass()
 {
-    character_.armourClass = playerArmourClass(character_, content_.items);
+    character_.armourClass = playerArmourClass(character_, content_.items, content_.properties);
 }
 
 PlayerCharacter Game::outfitted(PlayerCharacter character, const ClassDefinition& characterClass) const
@@ -25,7 +25,7 @@ PlayerCharacter Game::outfitted(PlayerCharacter character, const ClassDefinition
             character.equipment.in(*slot) = Item{item, 1};
         }
     }
-    character.armourClass = playerArmourClass(character, content_.items);
+    character.armourClass = playerArmourClass(character, content_.items, content_.properties);
     return character;
 }
 
@@ -36,7 +36,7 @@ std::vector<EquippedItem> Game::equipmentView() const
         std::string name;
         if (const std::optional<Item>& item = character_.equipment.in(slot)) {
             const ItemDefinition& definition = content_.items[item->definition];
-            name = definition.name;
+            name = itemNameOf(*item);
             if (definition.weapon && definition.weapon->ranged) { // "Shortbow (20)": ammo left
                 const std::size_t ammo = definition.weapon->ranged->ammoItem;
                 int count = 0;
@@ -92,14 +92,14 @@ void Game::handle(const EquipCommand& command)
     const std::optional<Item> previous = character_.equipment.in(*slot);
     // Taking the last of a stack frees its slot for the piece coming off; otherwise check room.
     if (previous && chosen.quantity > 1 && !inventory_.canAdd(*previous, content_.items[previous->definition])) {
-        log_.add("Your pack is full: there is no room for the " + content_.items[previous->definition].name + ".");
+        log_.add("Your pack is full: there is no room for the " + itemNameOf(*previous) + ".");
         return;
     }
     Item taken = inventory_.take(command.slot, 1);
-    std::string line = "You equip the " + definition.name;
+    std::string line = "You equip the " + itemNameOf(chosen);
     if (previous) {
         inventory_.add(*previous, content_.items[previous->definition]);
-        line += " in place of the " + content_.items[previous->definition].name;
+        line += " in place of the " + itemNameOf(*previous);
     }
     character_.equipment.in(*slot) = taken;
     refreshArmourClass();
@@ -118,12 +118,12 @@ void Game::handle(const UnequipCommand& command)
     }
     const ItemDefinition& definition = content_.items[worn->definition];
     if (!inventory_.add(*worn, definition)) {
-        log_.add("Your pack is full: you keep the " + definition.name + ".");
+        log_.add("Your pack is full: you keep the " + itemNameOf(*worn) + ".");
         return;
     }
     character_.equipment.in(command.slot).reset();
     refreshArmourClass();
-    log_.add("You put the " + definition.name + " in your pack.");
+    log_.add("You put the " + itemNameOf(*worn) + " in your pack.");
 }
 
 void Game::handle(const DropEquippedCommand& command)
@@ -139,7 +139,7 @@ void Game::handle(const DropEquippedCommand& command)
     character_.equipment.in(command.slot).reset();
     refreshArmourClass();
     addFloorItem(player_, *worn);
-    log_.add("You drop the " + content_.items[worn->definition].name + ".");
+    log_.add("You drop the " + itemNameOf(*worn) + ".");
 }
 
 } // namespace dungeon

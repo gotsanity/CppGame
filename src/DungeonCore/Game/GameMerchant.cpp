@@ -31,6 +31,7 @@ void Game::placeMerchantOnFloor(std::uint64_t floorSeed, Position start, Positio
     }
     const Region* region = floor_.regionAt(*square);
     merchant_ = Merchant{*square, region->id, rollMerchantStock(content_.merchant, depth_, random)};
+    rollMagicOnto(merchant_->stock, random);
     log_.add("You hear a merchant calling out their wares somewhere on this floor.");
 }
 
@@ -45,6 +46,7 @@ void Game::placeMerchant(Position position)
         region = found->id;
     }
     merchant_ = Merchant{position, region, rollMerchantStock(content_.merchant, depth_, random)};
+    rollMagicOnto(merchant_->stock, random);
 }
 
 std::optional<Position> Game::merchantPosition() const
@@ -89,20 +91,23 @@ void Game::handle(const BuyCommand& command)
     }
     Item& offer = merchant_->stock[static_cast<std::size_t>(command.offer)];
     const ItemDefinition& definition = content_.items[offer.definition];
-    const int price = definition.value;
+    const std::string name = itemNameOf(offer);
+    const int price = itemValueOf(offer);
     if (stats_.gold < price) {
-        log_.add("You can't afford the " + definition.name + " (" + std::to_string(price) + " gold).");
+        log_.add("You can't afford the " + name + " (" + std::to_string(price) + " gold).");
         return;
     }
-    if (!inventory_.add(Item{offer.definition, 1}, definition)) {
-        log_.add("Your pack is full: you can't carry the " + definition.name + ".");
+    Item bought = offer; // one of the offer, with its +N and properties
+    bought.quantity = 1;
+    if (!inventory_.add(bought, definition)) {
+        log_.add("Your pack is full: you can't carry the " + name + ".");
         return;
     }
     stats_.gold -= price;
     if (--offer.quantity == 0) {
         merchant_->stock.erase(merchant_->stock.begin() + command.offer);
     }
-    log_.add("You buy the " + definition.name + " for " + std::to_string(price) + " gold.");
+    log_.add("You buy the " + name + " for " + std::to_string(price) + " gold.");
 }
 
 void Game::handle(const SellCommand& command)
@@ -114,15 +119,16 @@ void Game::handle(const SellCommand& command)
         log_.add("There is nothing in that slot.");
         return;
     }
-    const ItemDefinition& definition = content_.items[inventory_.at(command.slot).definition];
-    const int price = sellPrice(definition.value, settings().merchant.sellRatio);
+    const Item& item = inventory_.at(command.slot);
+    const std::string name = itemNameOf(item);
+    const int price = sellPrice(itemValueOf(item), settings().merchant.sellRatio);
     if (price < 1) {
-        log_.add("The merchant has no use for the " + definition.name + ".");
+        log_.add("The merchant has no use for the " + name + ".");
         return;
     }
     inventory_.take(command.slot, 1);
     stats_.gold += price;
-    log_.add("You sell the " + definition.name + " for " + std::to_string(price) + " gold.");
+    log_.add("You sell the " + name + " for " + std::to_string(price) + " gold.");
 }
 
 void Game::handle(const LeaveMerchantCommand&)
@@ -142,11 +148,11 @@ std::optional<ShopView> Game::shopView() const
     ShopView view;
     for (const Item& offer : merchant_->stock) {
         const ItemDefinition& definition = content_.items[offer.definition];
-        view.offers.push_back(ShopOfferView{definition.name, definition.glyph, definition.kind, offer.quantity,
-            definition.value});
+        view.offers.push_back(ShopOfferView{itemNameOf(offer), definition.glyph, definition.kind, offer.quantity,
+            itemValueOf(offer), itemDescriptionOf(offer)});
     }
     for (const Item& item : inventory_.slots()) {
-        view.sellPrices.push_back(sellPrice(content_.items[item.definition].value, settings().merchant.sellRatio));
+        view.sellPrices.push_back(sellPrice(itemValueOf(item), settings().merchant.sellRatio));
     }
     return view;
 }

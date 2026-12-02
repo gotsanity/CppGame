@@ -28,6 +28,7 @@ constexpr const char* classesFile = "classes.json";
 constexpr const char* racesFile = "races.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
+constexpr const char* propertiesFile = "properties.json";
 constexpr const char* levellingFile = "levelling.json";
 constexpr const char* merchantFile = "merchant.json";
 
@@ -626,6 +627,11 @@ ContentSet loadContent(const ContentFiles& files)
         content.races = parseDefinitions<RaceDefinition>(JsonFields{racesJson, racesFile}, "races", parseRace);
     }
 
+    // Optional: without properties.json no item rolls magic properties (a +N still can).
+    if (const auto properties = files.find(propertiesFile); properties != files.end()) {
+        const nlohmann::json propertiesJson = parseDataFile(propertiesFile, properties->second);
+        content.properties = parseProperties(JsonFields{propertiesJson, propertiesFile});
+    }
     if (const auto loot = files.find(lootFile); loot != files.end()) {
         const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
         content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);

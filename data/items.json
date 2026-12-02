@@ -105,6 +105,10 @@
     { "id": "shield", "name": "Shield", "glyph": "[", "kind": "shield", "value": 10,
       "armour": { "category": "shield", "armourClassBonus": 2 } },
 
+    { "id": "cloak", "name": "Cloak", "glyph": "(", "kind": "cloak", "value": 5 },
+    { "id": "amulet", "name": "Amulet", "glyph": "\"", "kind": "amulet", "value": 25 },
+    { "id": "ring", "name": "Ring", "glyph": "=", "kind": "ring", "value": 25 },
+
     { "id": "spellbook", "name": "Spellbook", "glyph": "?", "kind": "misc", "value": 50 },
     { "id": "arcane-focus", "name": "Arcane Focus", "glyph": "(", "kind": "misc", "value": 10 },
     { "id": "holy-symbol", "name": "Holy Symbol", "glyph": "(", "kind": "misc", "value": 5 },
