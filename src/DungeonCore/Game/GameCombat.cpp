@@ -4,7 +4,7 @@
 
 #include "Game/Game.h"
 
-#include "Combat/Approach.h"
+#include "Combat/MonsterAi.h"
 #include "Combat/Attack.h"
 #include "Core/Abilities.h"
 #include "World/LineOfSight.h"
@@ -143,40 +143,81 @@ void Game::endTurn()
 void Game::runMonsterTurns()
 {
     while (mode_ == GameMode::Combat && encounter_->active() != playerCombatant) {
-        takeMonsterTurn(*monsterById(encounter_->active()));
+        Monster& monster = *monsterById(encounter_->active());
+        const bool escaped = takeMonsterTurn(monster);
         if (mode_ != GameMode::Combat) {
             return; // the player died
         }
         encounter_->endTurn(turnBudgetFor(encounter_->nextCombatant()));
+        if (escaped) {
+            // Out of sight, it gives up the fight (it may spot you again later).
+            monster.aware = false;
+            encounter_->leave(monster.id);
+            log_.add("The " + definitionOf(monster).name + " escapes.");
+            if (endCombatIfNoHostiles()) {
+                return;
+            }
+        }
     }
     if (mode_ == GameMode::Combat && encounter_->round() > 1) {
         log_.add("Round " + std::to_string(encounter_->round()) + ": your turn.");
     }
 }
 
-void Game::takeMonsterTurn(Monster& monster)
+bool Game::takeMonsterTurn(Monster& monster)
 {
-    // Approach and attack: close in up to its speed, then attack if the player is in reach.
+    const MonsterDefinition& definition = definitionOf(monster);
     TurnBudget& budget = encounter_->budget();
-    while (gridDistance(monster.position, player_) > 1 && budget.movementLeft() > 0) {
-        const auto step = stepToward(floor_, monster.position, player_,
-            [&](Position square) { return isOccupied(square); });
-        if (!step) {
+    std::vector<Position> allies;
+    for (const Monster& other : monsters_) {
+        if (other.aware && other.id != monster.id) {
+            allies.push_back(other.position);
+        }
+    }
+    const MonsterTurnPlan plan = planMonsterTurn(MonsterTurnSituation{floor_, definition, monster.position, player_,
+        monster.hitPoints, monster.maxHitPoints, budget.movementLeft(), std::move(allies),
+        [this](Position square) { return isOccupied(square); }, settings().monsterAi});
+
+    if (plan.fleeing) {
+        log_.add("The " + definition.name + " flees!");
+    }
+    for (const Position step : plan.steps) {
+        if (!budget.spendMovement()) {
             break;
         }
-        monster.position = *step;
-        budget.spendMovement();
+        monster.position = step;
     }
-    if (gridDistance(monster.position, player_) <= 1 && budget.spendAction()) {
-        monsterAttack(monster);
+    if (plan.attack && budget.spendAction()) {
+        monsterAttack(monster, *plan.attack);
     }
+    const bool outOfSight = gridDistance(monster.position, player_) > definition.detectionRadius
+        || !hasLineOfSight(floor_, monster.position, player_);
+    return plan.fleeing && mode_ == GameMode::Combat && outOfSight;
 }
 
-void Game::monsterAttack(const Monster& attacker)
+int Game::armourClassOf(const Monster& monster) const
+{
+    return definitionOf(monster).stats.armourClass + monster.armourClassBonus;
+}
+
+void Game::monsterAttack(const Monster& attacker, MonsterAttackKind kind)
 {
     const MonsterDefinition& definition = definitionOf(attacker);
-    const AttackResult result = resolveAttack(dungeon::monsterAttack(definition), character_.armourClass, *random_);
-    log_.add(describeAttack("The " + definition.name + " attacks you", result));
+    const std::string monsterName = "The " + definition.name;
+    std::string opening = monsterName + " attacks you";
+    const MonsterAttack* attack = &definition.attack;
+    if (kind == MonsterAttackKind::Ranged) {
+        attack = &*definition.rangedAttack;
+        opening = monsterName + " attacks you with " + attack->name;
+    }
+    else if (kind == MonsterAttackKind::Spell) {
+        attack = &*definition.spell;
+        opening = monsterName + " casts " + attack->name + " at you";
+    }
+    AttackProfile profile = attackProfile(*attack);
+    profile.attackBonus += attacker.toHitBonus;
+    const AttackResult result = resolveAttack(profile, character_.armourClass, *random_);
+    log_.add(describeAttack(opening, result));
     if (!result.hit) {
         return;
     }
@@ -197,7 +238,7 @@ void Game::playerAttack(Monster& target)
         return;
     }
     const MonsterDefinition& definition = definitionOf(target);
-    const AttackResult result = resolveAttack(weaponAttack(character_), definition.stats.armourClass, *random_);
+    const AttackResult result = resolveAttack(weaponAttack(character_), armourClassOf(target), *random_);
     log_.add(describeAttack("You attack the " + definition.name, result));
     if (!target.aware) {
         // Attacking a monster wakes it; it joins the fight (surprise is a later ticket).
@@ -217,11 +258,18 @@ void Game::playerAttack(Monster& target)
     encounter_->leave(target.id);
     const int deadId = target.id;
     std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
+    endCombatIfNoHostiles();
+}
+
+bool Game::endCombatIfNoHostiles()
+{
     const bool hostileLeft =
         std::any_of(monsters_.begin(), monsters_.end(), [](const Monster& monster) { return monster.aware; });
-    if (!hostileLeft) {
-        endCombat();
+    if (hostileLeft) {
+        return false;
     }
+    endCombat();
+    return true;
 }
 
 void Game::combatStep(Direction direction)

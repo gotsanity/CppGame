@@ -9,6 +9,7 @@
 #include <iterator>
 #include <span>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -146,6 +147,37 @@ MillisecondRange parseWanderInterval(const JsonFields& wander)
     return range;
 }
 
+int requiredNonNegativeInt(const JsonFields& fields, std::string_view key)
+{
+    const int value = fields.requiredInt(key);
+    if (value < 0) {
+        fields.fail(key, "must not be negative, got " + std::to_string(value));
+    }
+    return value;
+}
+
+MonsterAiSettings parseMonsterAiSettings(const JsonFields& fields)
+{
+    MonsterAiSettings ai;
+    ai.keepDistance = fields.requiredPositiveInt("keepDistance");
+    ai.fleeBelowPercent = fields.requiredInt("fleeBelowPercent");
+    if (ai.fleeBelowPercent < 0 || ai.fleeBelowPercent > 100) {
+        fields.fail("fleeBelowPercent", "must be between 0 and 100, got " + std::to_string(ai.fleeBelowPercent));
+    }
+    return ai;
+}
+
+MonsterScalingSettings parseMonsterScalingSettings(const JsonFields& fields)
+{
+    MonsterScalingSettings scaling;
+    scaling.depthsPerChallengeRating = fields.requiredPositiveInt("depthsPerChallengeRating");
+    scaling.boostEveryFloors = fields.requiredPositiveInt("boostEveryFloors");
+    scaling.hitPointsPerBoost = requiredNonNegativeInt(fields, "hitPointsPerBoost");
+    scaling.toHitPerBoost = requiredNonNegativeInt(fields, "toHitPerBoost");
+    scaling.armourClassPerBoost = requiredNonNegativeInt(fields, "armourClassPerBoost");
+    return scaling;
+}
+
 Settings parseSettings(const JsonFields& fields)
 {
     Settings settings;
@@ -168,6 +200,14 @@ Settings parseSettings(const JsonFields& fields)
         settings.revealRadius = fields.requiredPositiveInt("revealRadius");
     }
 
+    // Optional: without them the MonsterAiSettings / MonsterScalingSettings defaults apply.
+    if (fields.has("monsterAi")) {
+        settings.monsterAi = parseMonsterAiSettings(fields.requiredObject("monsterAi"));
+    }
+    if (fields.has("monsterScaling")) {
+        settings.monsterScaling = parseMonsterScalingSettings(fields.requiredObject("monsterScaling"));
+    }
+
     // Optional: without a "floor" section the FloorSettings defaults apply.
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));
@@ -187,6 +227,50 @@ AbilityScores parseAbilities(const JsonFields& fields)
     return scores;
 }
 
+MonsterAttack parseMonsterAttack(const JsonFields& fields)
+{
+    MonsterAttack attack;
+    attack.name = fields.requiredString("name");
+    attack.toHit = fields.requiredInt("toHit");
+    attack.damage = fields.requiredDice("damage");
+    return attack;
+}
+
+// A ranged attack or spell: a melee attack's fields plus "range", its 5e normal range in feet.
+MonsterAttack parseRangedAttack(const JsonFields& fields)
+{
+    MonsterAttack attack = parseMonsterAttack(fields);
+    const int feet = fields.requiredInt("range");
+    constexpr int feetPerSquare = 5;
+    if (feet < 2 * feetPerSquare || feet % feetPerSquare != 0) {
+        fields.fail("range", "must be a multiple of 5 feet, at least 10, got " + std::to_string(feet));
+    }
+    attack.range = feet / feetPerSquare;
+    return attack;
+}
+
+// "1/8", "1/4", "1/2", or a whole number (as a string or an integer) from 0 to 30.
+ChallengeRating parseChallengeRating(const JsonFields& fields, std::string_view key)
+{
+    const std::string text = fields.requiredStringOrInt(key);
+    if (text == "1/8") {
+        return ChallengeRating{1};
+    }
+    if (text == "1/4") {
+        return ChallengeRating{2};
+    }
+    if (text == "1/2") {
+        return ChallengeRating{4};
+    }
+    constexpr int maxChallengeRating = 30;
+    const bool digits = !text.empty() && text.size() <= 2
+        && std::all_of(text.begin(), text.end(), [](char c) { return c >= '0' && c <= '9'; });
+    if (!digits || std::stoi(text) > maxChallengeRating) {
+        fields.fail(key, "expected a challenge rating (\"1/8\", \"1/4\", \"1/2\" or 0 to 30), got " + text);
+    }
+    return ChallengeRating{std::stoi(text) * 8};
+}
+
 MonsterDefinition parseMonster(const JsonFields& fields, const Settings& settings)
 {
     MonsterDefinition monster;
@@ -200,10 +284,42 @@ MonsterDefinition parseMonster(const JsonFields& fields, const Settings& setting
     monster.stats.speed = stats.requiredPositiveInt("speed");
     monster.stats.abilities = parseAbilities(stats.requiredObject("abilities"));
 
-    const JsonFields attack = fields.requiredObject("attack");
-    monster.attack.name = attack.requiredString("name");
-    monster.attack.toHit = attack.requiredInt("toHit");
-    monster.attack.damage = attack.requiredDice("damage");
+    monster.attack = parseMonsterAttack(fields.requiredObject("attack"));
+
+    // Optional fields (#14): tier, AI archetype, cowardice, ranged attack and spell.
+    if (fields.has("cr")) {
+        monster.challengeRating = parseChallengeRating(fields, "cr");
+    }
+    if (fields.has("rangedAttack")) {
+        monster.rangedAttack = parseRangedAttack(fields.requiredObject("rangedAttack"));
+    }
+    if (fields.has("spell")) {
+        monster.spell = parseRangedAttack(fields.requiredObject("spell"));
+    }
+    if (fields.has("ai")) {
+        const std::string ai = fields.requiredString("ai");
+        if (ai == "brute") {
+            monster.archetype = MonsterArchetype::Brute;
+        }
+        else if (ai == "skirmisher") {
+            monster.archetype = MonsterArchetype::Skirmisher;
+            if (!monster.rangedAttack) {
+                fields.fail("rangedAttack", "missing: a skirmisher needs a ranged attack");
+            }
+        }
+        else if (ai == "caster") {
+            monster.archetype = MonsterArchetype::Caster;
+            if (!monster.spell) {
+                fields.fail("spell", "missing: a caster needs a spell");
+            }
+        }
+        else {
+            fields.fail("ai", "expected \"brute\", \"skirmisher\" or \"caster\", got \"" + ai + "\"");
+        }
+    }
+    if (fields.has("cowardly")) {
+        monster.cowardly = fields.requiredBool("cowardly");
+    }
 
     monster.detectionRadius = fields.requiredInt("detectionRadius");
     if (monster.detectionRadius < 0) {

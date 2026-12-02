@@ -97,19 +97,34 @@ void Game::placeMonstersOnFloor(std::uint64_t floorSeed)
     if (content_.monsters.empty()) {
         return;
     }
+    const std::vector<std::size_t> eligible = spawnableMonsters(content_.monsters, depth_, settings().monsterScaling);
+    if (eligible.empty()) {
+        return;
+    }
     SeededRandom placement{floorSeed ^ monsterPlacementStream};
     const std::vector<Position> squares =
         chooseMonsterSquares(floor_, player_, settings().monstersPerFloor, placementSafeDistance, placement);
     for (const Position square : squares) {
-        Monster monster;
-        monster.id = nextMonsterId_++;
-        monster.definition = static_cast<std::size_t>(
-            placement.uniformInt(0, static_cast<int>(content_.monsters.size()) - 1));
-        monster.position = square;
-        monster.hitPoints = content_.monsters[monster.definition].stats.hitPoints;
-        monster.ticksUntilWander = rollWanderTicks(monster, placement);
-        monsters_.push_back(monster);
+        const auto pick = static_cast<std::size_t>(placement.uniformInt(0, static_cast<int>(eligible.size()) - 1));
+        spawnMonster(eligible[pick], square, placement);
     }
+}
+
+int Game::spawnMonster(std::size_t definition, Position position, RandomSource& wanderRandom)
+{
+    const MonsterScalingSettings& scaling = settings().monsterScaling;
+    const int boosts = scaling.boostsAt(depth_);
+    Monster monster;
+    monster.id = nextMonsterId_++;
+    monster.definition = definition;
+    monster.position = position;
+    monster.maxHitPoints = content_.monsters[definition].stats.hitPoints + boosts * scaling.hitPointsPerBoost;
+    monster.hitPoints = monster.maxHitPoints;
+    monster.toHitBonus = boosts * scaling.toHitPerBoost;
+    monster.armourClassBonus = boosts * scaling.armourClassPerBoost;
+    monster.ticksUntilWander = rollWanderTicks(monster, wanderRandom);
+    monsters_.push_back(monster);
+    return monster.id;
 }
 
 int Game::placeMonster(std::string_view definitionId, Position position)
@@ -122,14 +137,7 @@ int Game::placeMonster(std::string_view definitionId, Position position)
     if (!floor_.isWalkable(position) || isOccupied(position)) {
         throw std::invalid_argument{"a monster can only be placed on a free walkable square"};
     }
-    Monster monster;
-    monster.id = nextMonsterId_++;
-    monster.definition = static_cast<std::size_t>(found - content_.monsters.begin());
-    monster.position = position;
-    monster.hitPoints = found->stats.hitPoints;
-    monster.ticksUntilWander = rollWanderTicks(monster, *random_);
-    monsters_.push_back(monster);
-    return monster.id;
+    return spawnMonster(static_cast<std::size_t>(found - content_.monsters.begin()), position, *random_);
 }
 
 int Game::rollWanderTicks(const Monster& monster, RandomSource& random) const

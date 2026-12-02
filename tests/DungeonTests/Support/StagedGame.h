@@ -91,8 +91,8 @@ private:
 
 // config.json for staged games: 20 ticks per second, a 150 ms move (3 ticks), reveal radius 3,
 // and `monstersPerFloor` random monsters per floor (by default none, so only the monsters a
-// test places are on the floor).
-inline std::string stagedConfigJson(int monstersPerFloor = 0)
+// test places are on the floor). `extraSections` (e.g. R"("monsterAi": {...})") is added as is.
+inline std::string stagedConfigJson(int monstersPerFloor = 0, const std::string& extraSections = {})
 {
     return R"({
         "ticksPerSecond": 20,
@@ -100,7 +100,8 @@ inline std::string stagedConfigJson(int monstersPerFloor = 0)
         "chordWindowMs": 60,
         "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
         "revealRadius": 3,
-        "monstersPerFloor": )" + std::to_string(monstersPerFloor) + "}";
+        "monstersPerFloor": )" + std::to_string(monstersPerFloor)
+        + (extraSections.empty() ? std::string{} : ", " + extraSections) + "}";
 }
 
 // A monster definition for monsters.json, with every field a test might want to pin.
@@ -117,9 +118,32 @@ struct StagedMonster {
     int dexterity = 10;
     int toHit = 4;
     std::string damage = "1d6+2";
+    // Optional monsters.json fields (#14); left empty they are omitted, so the loader's defaults
+    // apply (a brute, not cowardly, CR 1/8, melee only).
+    std::string ai;           // "brute", "skirmisher" or "caster"
+    bool cowardly = false;
+    std::string cr;           // "1/8", "1/4", "1/2", "1", "2", ...
+    std::string rangedAttack; // a JSON object, see rangedJson()
+    std::string spell;        // a JSON object, see rangedJson()
 
     std::string json() const
     {
+        std::string optional;
+        if (!ai.empty()) {
+            optional += R"(, "ai": ")" + ai + '"';
+        }
+        if (cowardly) {
+            optional += R"(, "cowardly": true)";
+        }
+        if (!cr.empty()) {
+            optional += R"(, "cr": ")" + cr + '"';
+        }
+        if (!rangedAttack.empty()) {
+            optional += R"(, "rangedAttack": )" + rangedAttack;
+        }
+        if (!spell.empty()) {
+            optional += R"(, "spell": )" + spell;
+        }
         const std::string interval = std::to_string(wanderMs);
         return R"({ "id": ")" + id + R"(", "name": ")" + id + R"(", "glyph": ")" + std::string(1, glyph) + R"(",
             "stats": { "hitPoints": )" + std::to_string(hitPoints) + R"(, "armourClass": )"
@@ -128,9 +152,16 @@ struct StagedMonster {
             + R"(, "con": 10, "int": 10, "wis": 10, "cha": 10 } },
             "attack": { "name": "Claw", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage + R"(" },
             "detectionRadius": )" + std::to_string(detectionRadius) + R"(,
-            "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( } })";
+            "wanderIntervalMs": { "min": )" + interval + R"(, "max": )" + interval + R"( })" + optional + " }";
     }
 };
+
+// A ranged attack or spell object for StagedMonster::rangedAttack / spell; range in feet.
+inline std::string rangedJson(const std::string& name, int toHit, const std::string& damage, int rangeFeet)
+{
+    return R"({ "name": ")" + name + R"(", "toHit": )" + std::to_string(toHit) + R"(, "damage": ")" + damage
+        + R"(", "range": )" + std::to_string(rangeFeet) + " }";
+}
 
 // A monster definition for monsters.json with the given id, glyph, detection radius and
 // wander interval (min == max, so its timing is exact).
@@ -152,6 +183,7 @@ struct StagedOptions {
     StagedLayout layout = StagedLayout::OneRoom;
     int monstersPerFloor = 0; // random monsters on every floor, besides those drawn on the map
     std::uint64_t seed = 42;
+    std::string extraConfig; // extra config.json sections, see stagedConfigJson
 };
 
 // Builds a Game drawing from `random` on the staged map (every floor, at every depth, is this
@@ -162,7 +194,7 @@ inline Game makeStagedGameWith(std::unique_ptr<RandomSource> random, const std::
     const std::string& monsterDefinitions, const StagedOptions& options = {})
 {
     ContentSet content = loadContent(ContentFiles{
-        {"config.json", stagedConfigJson(options.monstersPerFloor)},
+        {"config.json", stagedConfigJson(options.monstersPerFloor, options.extraConfig)},
         {"monsters.json", R"({ "monsters": [ )" + monsterDefinitions + " ] }"},
     });
     std::vector<std::pair<std::string, char>> glyphs;

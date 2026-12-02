@@ -33,6 +33,9 @@ public:
     JsonFields requiredObject(std::string_view key) const;
     // A non-empty string.
     std::string requiredString(std::string_view key) const;
+    bool requiredBool(std::string_view key) const;
+    // A non-empty string, or an integer returned as its decimal text (a CR: "1/2" or 3).
+    std::string requiredStringOrInt(std::string_view key) const;
     // A string of exactly one printable ASCII character (map glyphs).
     char requiredChar(std::string_view key) const;
     // A dice notation string such as "2d6+3" (Core/Dice.h).
