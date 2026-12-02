@@ -52,6 +52,9 @@ struct LevellingSettings {
         int hitPointsPerLevel = 5;      // a flat HP gain (no hit die, no CON modifier)
         // Every this many levels past the table, +1 to an ability of the player's choice.
         int abilityIncreaseEveryLevels = 2;
+        // Casters: every this many levels past the table, one more spell slot (1st, 2nd, ... 9th
+        // level, then round again). Never spells above 9th level. 0: no more slots.
+        int extraSpellSlotEveryLevels = 2;
     } pastTable;
 };
 

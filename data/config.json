@@ -16,7 +16,8 @@
   "levelling": {
     "hitPoints": "average",
     "abilityScoreMaximum": 20,
-    "pastTable": { "experiencePerLevel": 50000, "hitPointsPerLevel": 5, "abilityIncreaseEveryLevels": 2 }
+    "pastTable": { "experiencePerLevel": 50000, "hitPointsPerLevel": 5, "abilityIncreaseEveryLevels": 2,
+                   "extraSpellSlotEveryLevels": 2 }
   },
   "floor": {
     "width": 160,

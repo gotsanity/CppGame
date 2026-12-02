@@ -7,6 +7,7 @@
 #include "Entities/ClassFeature.h"
 #include "Entities/PlayerCharacter.h"
 #include "Game/Settings.h"
+#include "Magic/Spellcasting.h"
 
 #include <optional>
 #include <string>
@@ -45,6 +46,7 @@ struct LevelUpGains {
     std::optional<int> proficiencyBonus; // the new bonus, when it went up
     int abilityPoints = 0;    // an improvement to choose: 2 (5e ASI), 1 (past the table) or 0
     std::vector<ClassFeature> features; // class features unlocked at this level
+    std::vector<SpellSlotGain> spellSlots; // casters: the slots gained (Magic/Spellcasting.h)
 };
 
 // Raises `character` by one level (see above). `characterClass` supplies the features (none if

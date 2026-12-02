@@ -133,6 +133,13 @@ LevellingSettings parseLevellingSettings(const JsonFields& fields)
         if (past.has("abilityIncreaseEveryLevels")) {
             rewards.abilityIncreaseEveryLevels = past.requiredPositiveInt("abilityIncreaseEveryLevels");
         }
+        if (past.has("extraSpellSlotEveryLevels")) {
+            rewards.extraSpellSlotEveryLevels = past.requiredInt("extraSpellSlotEveryLevels");
+            if (rewards.extraSpellSlotEveryLevels < 0) {
+                past.fail("extraSpellSlotEveryLevels",
+                    "must not be negative, got " + std::to_string(rewards.extraSpellSlotEveryLevels));
+            }
+        }
     }
     return settings;
 }

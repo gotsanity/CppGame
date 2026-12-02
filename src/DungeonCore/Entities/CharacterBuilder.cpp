@@ -1,5 +1,7 @@
 #include "Entities/CharacterBuilder.h"
 
+#include "Magic/Spellcasting.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -61,6 +63,8 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     character.small = race.small;
     character.trait = race.trait;
     character.savingThrowProficiencies = characterClass.savingThrows;
+    character.spellcasting = characterClass.spellcasting;
+    updateClassResources(character, 0); // level 1: spell slots, Channel Divinity (Magic/Spellcasting.h)
     return character;
 }
 
