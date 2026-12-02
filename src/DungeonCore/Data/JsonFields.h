@@ -1,0 +1,39 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <string>
+#include <string_view>
+
+namespace dungeon {
+
+// Parses one data file's text. The top level must be a JSON object.
+// Throws ContentError naming the file if the text is malformed.
+nlohmann::json parseDataFile(const std::string& file, const std::string& text);
+
+// Reads typed fields out of one JSON object in a data file. Every accessor throws
+// ContentError naming the file and the dotted field path ("monsterWanderIntervalMs.min")
+// when a field is missing, has the wrong type or holds an invalid value.
+// Data parsers (Data/ContentLoader.cpp) use this so errors are uniform across files.
+class JsonFields {
+public:
+    JsonFields(const nlohmann::json& object, std::string file, std::string path = {});
+
+    int requiredInt(std::string_view key) const;
+    // As requiredInt, but the value must also be >= 1.
+    int requiredPositiveInt(std::string_view key) const;
+    JsonFields requiredObject(std::string_view key) const;
+
+    // Reports an invalid value for `key` (e.g. a cross-field check like min <= max).
+    [[noreturn]] void fail(std::string_view key, const std::string& problem) const;
+
+private:
+    const nlohmann::json& required(std::string_view key) const;
+    std::string pathOf(std::string_view key) const;
+
+    const nlohmann::json& object_;
+    std::string file_;
+    std::string path_;
+};
+
+} // namespace dungeon

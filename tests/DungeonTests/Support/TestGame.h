@@ -1,10 +1,15 @@
 #pragma once
 
 #include "Core/SeededRandom.h"
+#include "Data/ContentLoader.h"
 #include "Game/Game.h"
+#include "Support/TestData.h"
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace dungeon::test {
 
@@ -12,6 +17,25 @@ namespace dungeon::test {
 inline Game makeGame(std::uint64_t seed = 42, Settings settings = {})
 {
     return Game{std::make_unique<SeededRandom>(seed), settings};
+}
+
+// Builds a seeded Game from inline data files ({"config.json", "{...}"}, ...).
+// Throws ContentError if the data is invalid, just as the real game would at startup.
+inline Game makeGameFromContent(const ContentFiles& files, std::uint64_t seed = 42)
+{
+    return Game{std::make_unique<SeededRandom>(seed), loadContent(files)};
+}
+
+// Builds a seeded Game whose config.json is `configJson`.
+inline Game makeGameFromConfigJson(std::string configJson, std::uint64_t seed = 42)
+{
+    return makeGameFromContent(ContentFiles{{"config.json", std::move(configJson)}}, seed);
+}
+
+// Builds a seeded Game from a fixture directory (tests/DungeonTests/Fixtures/<name>/).
+inline Game makeGameFromFixture(std::string_view name, std::uint64_t seed = 42)
+{
+    return Game{std::make_unique<SeededRandom>(seed), loadContentDirectory(fixtureDirectory(name))};
 }
 
 // Sends the same move `times` times.
