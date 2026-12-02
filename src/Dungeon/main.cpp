@@ -120,6 +120,20 @@ bool handleCreationKey(dungeon::Game& game, const dungeon::CreationView& creatio
     return true;
 }
 
+// The inventory screen's keys: move the cursor, or use/drop the slot under it.
+void handleInventoryKey(dungeon::input::InventoryKey key, dungeon::view::InventoryScreen& screen, dungeon::Game& game)
+{
+    using dungeon::input::InventoryKey;
+    switch (key) {
+    case InventoryKey::Toggle: screen.open = !screen.open; break;
+    case InventoryKey::Up: --screen.cursor; break;
+    case InventoryKey::Down: ++screen.cursor; break;
+    case InventoryKey::Use: game.submit(dungeon::UseItemCommand{screen.cursor}); break;
+    case InventoryKey::Drop: game.submit(dungeon::DropItemCommand{screen.cursor}); break;
+    }
+    screen.clampTo(static_cast<int>(game.snapshot().inventory.size()));
+}
+
 void run()
 {
     using clock = std::chrono::steady_clock;
@@ -139,6 +153,8 @@ void run()
     std::optional<dungeon::Game> game; // empty on the title screen
     std::uint64_t seed = 0;
     bool quit = false;
+
+    dungeon::view::InventoryScreen inventory;
 
     auto nextTick = clock::now();
     while (!quit) {
@@ -168,12 +184,17 @@ void run()
             }
             if (game && game->snapshot().mode != dungeon::GameMode::CharacterCreation) {
                 input.emplace(std::chrono::milliseconds{settings.chordWindowMs});
+                inventory = {};
             }
         }
         else {
             for (const dungeon::Command& command : input->poll(now)) {
                 game->submit(command);
             }
+            for (const dungeon::input::InventoryKey key : input->inventoryKeys()) {
+                handleInventoryKey(key, inventory, *game);
+            }
+            input->setInventoryOpen(inventory.open);
             if (input->quitRequested()) {
                 break;
             }
@@ -190,7 +211,8 @@ void run()
                     dungeon::view::drawCharacterCreation(frame, *snapshot.creation, seed, game->messages());
                 }
                 else {
-                    dungeon::view::drawGame(frame, snapshot, game->messages());
+                    inventory.clampTo(static_cast<int>(snapshot.inventory.size()));
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory);
                 }
             }
             renderer.present(frame);

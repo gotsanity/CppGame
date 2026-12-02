@@ -16,7 +16,18 @@ namespace dungeon::input {
 // diagonal. The facade only ever sees the result: MoveCommand when the held direction changes
 // (the facade repeats it at the movement interval), StopMovingCommand when all keys are released.
 // P toggles pause; the '.'/'>' key descends; F attacks (the nearest monster in reach); Space
-// ends the turn in combat; Esc requests quit.
+// ends the turn in combat; G picks up; I opens the inventory screen; Esc requests quit.
+//
+// While the inventory screen is open (setInventoryOpen), WASD don't move: W/S, E (use),
+// X (drop) and I/Esc (close) come out as InventoryKeys for the screen to act on instead.
+enum class InventoryKey {
+    Toggle, // open or close the screen
+    Up,
+    Down,
+    Use,
+    Drop,
+};
+
 class KeyboardInput {
 public:
     using Clock = std::chrono::steady_clock;
@@ -25,6 +36,9 @@ public:
 
     // Reads the keyboard; returns the commands produced since the last poll.
     std::vector<Command> poll(Clock::time_point now);
+    // The inventory-screen keys pressed during the last poll.
+    const std::vector<InventoryKey>& inventoryKeys() const { return inventoryKeys_; }
+    void setInventoryOpen(bool open) { inventoryOpen_ = open; }
 
     bool quitRequested() const { return quit_; }
 
@@ -37,6 +51,9 @@ private:
     // The direction the currently held WASD keys spell, if any (opposite keys cancel out).
     std::optional<Direction> heldDirection() const;
     void emitIfChanged(std::optional<Direction> direction, std::vector<Command>& commands);
+    // True on the poll the key goes down (updates its state).
+    static bool wasPressed(Key& key);
+    void pollInventoryScreen(std::vector<Command>& commands);
 
     std::chrono::milliseconds chordWindow_;
     std::array<Key, 4> wasd_{{{'W'}, {'A'}, {'S'}, {'D'}}};
@@ -44,6 +61,14 @@ private:
     Key descend_{0xBE}; // VK_OEM_PERIOD: the '.' / '>' key, with or without Shift
     Key attack_{'F'};
     Key endTurn_{0x20}; // VK_SPACE
+    Key pickUp_{'G'};
+    Key inventory_{'I'};
+    Key escape_{0x1B}; // VK_ESCAPE
+    Key use_{'E'};
+    Key drop_{'X'};
+    bool inventoryOpen_ = false;
+    bool movementSuspended_ = false; // the inventory screen took over WASD
+    std::vector<InventoryKey> inventoryKeys_;
 
     // When the held key set last changed, while its direction is still being settled.
     std::optional<Clock::time_point> settlingSince_;

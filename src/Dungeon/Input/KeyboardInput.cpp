@@ -28,9 +28,30 @@ KeyboardInput::KeyboardInput(std::chrono::milliseconds chordWindow)
 std::vector<Command> KeyboardInput::poll(Clock::time_point now)
 {
     std::vector<Command> commands;
+    inventoryKeys_.clear();
 
-    if (isDown(VK_ESCAPE)) {
+    // One-shot keys: a command on each press, nothing while held.
+    const auto pressed = [](Key& key) { return wasPressed(key); };
+
+    if (inventoryOpen_) {
+        pollInventoryScreen(commands);
+        return commands;
+    }
+    if (movementSuspended_) {
+        // Back from the inventory screen: resolve whatever WASD keys are held afresh.
+        movementSuspended_ = false;
+        sent_.reset();
+        settlingSince_ = now - chordWindow_;
+    }
+
+    if (pressed(escape_)) {
         quit_ = true;
+    }
+    if (pressed(inventory_)) {
+        inventoryKeys_.push_back(InventoryKey::Toggle);
+    }
+    if (pressed(pickUp_)) {
+        commands.emplace_back(PickUpCommand{});
     }
 
     const bool pauseDown = isDown(pause_.virtualKey);
@@ -42,13 +63,6 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     }
     pause_.down = pauseDown;
 
-    // One-shot keys: a command on each press, nothing while held.
-    const auto pressed = [](Key& key) {
-        const bool down = isDown(key.virtualKey);
-        const bool wasUp = !key.down;
-        key.down = down;
-        return down && wasUp;
-    };
     if (pressed(descend_)) {
         commands.emplace_back(DescendCommand{});
     }
@@ -81,6 +95,41 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     }
 
     return commands;
+}
+
+bool KeyboardInput::wasPressed(Key& key)
+{
+    const bool down = isDown(key.virtualKey);
+    const bool wasUp = !key.down;
+    key.down = down;
+    return down && wasUp;
+}
+
+void KeyboardInput::pollInventoryScreen(std::vector<Command>& commands)
+{
+    if (!movementSuspended_) {
+        // The screen takes over WASD: stop any held move first.
+        movementSuspended_ = true;
+        settlingSince_.reset();
+        emitIfChanged(std::nullopt, commands);
+    }
+    if (wasPressed(inventory_) || wasPressed(escape_)) {
+        inventoryKeys_.push_back(InventoryKey::Toggle);
+    }
+    if (wasPressed(wasd_[0])) {
+        inventoryKeys_.push_back(InventoryKey::Up);
+    }
+    if (wasPressed(wasd_[2])) {
+        inventoryKeys_.push_back(InventoryKey::Down);
+    }
+    wasPressed(wasd_[1]); // A and D do nothing here, but keep their state current
+    wasPressed(wasd_[3]);
+    if (wasPressed(use_)) {
+        inventoryKeys_.push_back(InventoryKey::Use);
+    }
+    if (wasPressed(drop_)) {
+        inventoryKeys_.push_back(InventoryKey::Drop);
+    }
 }
 
 std::optional<Direction> KeyboardInput::heldDirection() const
