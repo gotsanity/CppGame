@@ -48,6 +48,15 @@ bool JsonFields::has(std::string_view key) const
     return object_.contains(key);
 }
 
+std::vector<std::string> JsonFields::keys() const
+{
+    std::vector<std::string> result;
+    for (const auto& item : object_.items()) {
+        result.push_back(item.key());
+    }
+    return result;
+}
+
 int JsonFields::requiredInt(std::string_view key) const
 {
     const nlohmann::json& value = required(key);

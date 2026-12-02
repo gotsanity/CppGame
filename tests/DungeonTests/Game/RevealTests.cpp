@@ -8,9 +8,17 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <cstdlib>
 
 namespace dungeon::test {
 namespace {
+
+// Room-reveal tests need room-based floors; caves (all regions, radius reveal) are covered below.
+Settings roomFloorsOnly(Settings settings = {})
+{
+    settings.floor.generatorWeights.caves = 0;
+    return settings;
+}
 
 // True if `square` is one of `room`'s squares or a square touching one (its walls).
 bool inRoomOrItsWalls(const Floor& floor, const Region& room, Position square)
@@ -40,7 +48,7 @@ int revealedCount(const Snapshot& snapshot)
 TEST(Reveal, ANewGameRevealsExactlyTheStartingRoomAndItsWalls)
 {
     for (std::uint64_t seed = 0; seed < 5; ++seed) {
-        const Snapshot snapshot = makeGame(seed).snapshot();
+        const Snapshot snapshot = makeGame(seed, roomFloorsOnly()).snapshot();
         const Floor& floor = snapshot.floor;
         const Region* room = floor.regionAt(snapshot.playerPosition);
         ASSERT_NE(room, nullptr);
@@ -74,7 +82,7 @@ Snapshot walkTowardsUntil(Game& game, Position goal, Predicate arrived)
 TEST(Reveal, SteppingIntoARoomRevealsAllOfItAndItsWalls)
 {
     for (std::uint64_t seed = 0; seed < 5; ++seed) {
-        Game game = makeGame(seed);
+        Game game = makeGame(seed, roomFloorsOnly());
         const Snapshot before = game.snapshot();
         // The down-stair sits in the room farthest from the start.
         const Position stair = squaresWithTile(before.floor, Tile::DownStair).front();
@@ -151,7 +159,7 @@ void expectCorridorRevealsWithinRadius(Game& game, int radius, std::uint64_t see
 TEST(Reveal, InACorridorSquaresWithinRadius3AreRevealedByDefault)
 {
     for (std::uint64_t seed = 0; seed < 5; ++seed) {
-        Game game = makeGame(seed);
+        Game game = makeGame(seed, roomFloorsOnly());
         expectCorridorRevealsWithinRadius(game, 3, seed);
     }
 }
@@ -159,7 +167,7 @@ TEST(Reveal, InACorridorSquaresWithinRadius3AreRevealedByDefault)
 TEST(Reveal, RevealedSquaresStayRevealedAsThePlayerWalksOn)
 {
     for (std::uint64_t seed = 0; seed < 3; ++seed) {
-        Game game = makeGame(seed);
+        Game game = makeGame(seed, roomFloorsOnly());
         Snapshot previous = game.snapshot();
         const Position stair = squaresWithTile(previous.floor, Tile::DownStair).front();
         const std::vector<Position> path = shortestPathSteps(previous.floor, previous.playerPosition, stair);
@@ -178,15 +186,15 @@ TEST(Reveal, RevealedSquaresStayRevealedAsThePlayerWalksOn)
             previous = now;
         }
         // At the stair, far from the start: the starting square is still revealed, and the walk revealed more.
-        EXPECT_TRUE(previous.revealed.isRevealed(makeGame(seed).snapshot().playerPosition));
-        EXPECT_GT(revealedCount(previous), revealedCount(makeGame(seed).snapshot()));
+        EXPECT_TRUE(previous.revealed.isRevealed(makeGame(seed, roomFloorsOnly()).snapshot().playerPosition));
+        EXPECT_GT(revealedCount(previous), revealedCount(makeGame(seed, roomFloorsOnly()).snapshot()));
     }
 }
 
 TEST(Reveal, DescendingLeavesTheNewFloorHiddenApartFromTheArrivalRoom)
 {
     for (std::uint64_t seed = 0; seed < 3; ++seed) {
-        Game game = makeGame(seed);
+        Game game = makeGame(seed, roomFloorsOnly());
         const Snapshot arrived = descendOnce(game);
         ASSERT_EQ(arrived.stats.depth, 2);
         const Floor& floor = arrived.floor;
@@ -207,7 +215,7 @@ TEST(Reveal, TheConfiguredRadiusIsUsed)
     Settings settings{};
     settings.revealRadius = 2;
     for (std::uint64_t seed = 0; seed < 3; ++seed) {
-        Game game = makeGame(seed, settings);
+        Game game = makeGame(seed, roomFloorsOnly(settings));
         expectCorridorRevealsWithinRadius(game, 2, seed);
     }
 }
@@ -215,7 +223,7 @@ TEST(Reveal, TheConfiguredRadiusIsUsed)
 TEST(Reveal, ACharacterCanHaveItsOwnRevealRadius)
 {
     for (std::uint64_t seed = 0; seed < 3; ++seed) {
-        Game game = makeGame(seed);
+        Game game = makeGame(seed, roomFloorsOnly());
         game.setPlayerRevealRadius(5); // e.g. an Elf's Keen Senses
         EXPECT_EQ(game.playerRevealRadius(), 5);
         expectCorridorRevealsWithinRadius(game, 5, seed);
@@ -227,6 +235,49 @@ TEST(Reveal, ThePlayerStartsWithTheConfiguredRadius)
     Settings settings{};
     settings.revealRadius = 4;
     EXPECT_EQ(makeGame(1, settings).playerRevealRadius(), 4);
+}
+
+Settings caveFloorsOnly()
+{
+    Settings settings{};
+    settings.floor.generatorWeights.roomsAndCorridors = 0;
+    settings.floor.generatorWeights.bsp = 0;
+    settings.floor.generatorWeights.caves = 1;
+    return settings;
+}
+
+// Caves reveal by radius like corridors, never a whole region at once.
+TEST(Reveal, OnACaveFloorOnlySquaresWithinTheRadiusAreRevealed)
+{
+    for (std::uint64_t seed = 0; seed < 3; ++seed) {
+        Game game = makeGame(seed, caveFloorsOnly());
+        const Snapshot start = game.snapshot();
+        const Region* cave = start.floor.regionAt(start.playerPosition);
+        ASSERT_NE(cave, nullptr);
+        ASSERT_EQ(cave->kind, RegionKind::Cave);
+
+        for (int y = 0; y < start.floor.height(); ++y) {
+            for (int x = 0; x < start.floor.width(); ++x) {
+                EXPECT_EQ(start.revealed.isRevealed({x, y}), withinRadius(start.playerPosition, {x, y}, 3))
+                    << "seed " << seed << " square " << x << "," << y;
+            }
+        }
+
+        // Walking on reveals around each new square and keeps what was already revealed.
+        const Snapshot walked = walkTowardsUntil(game, downStairOf(game), [&](const Snapshot& now) {
+            return std::abs(now.playerPosition.x - start.playerPosition.x) +
+                       std::abs(now.playerPosition.y - start.playerPosition.y) >=
+                   6;
+        });
+        for (int y = 0; y < walked.floor.height(); ++y) {
+            for (int x = 0; x < walked.floor.width(); ++x) {
+                const Position square{x, y};
+                if (withinRadius(start.playerPosition, square, 3) || withinRadius(walked.playerPosition, square, 3)) {
+                    EXPECT_TRUE(walked.revealed.isRevealed(square)) << "seed " << seed << " square " << x << "," << y;
+                }
+            }
+        }
+    }
 }
 
 } // namespace

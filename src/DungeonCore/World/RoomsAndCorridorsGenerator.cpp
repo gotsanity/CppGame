@@ -1,10 +1,9 @@
 #include "World/RoomsAndCorridorsGenerator.h"
 
 #include "Core/SeededRandom.h"
-#include "World/FloorAnalysis.h"
+#include "World/RoomLayout.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cstddef>
 #include <cstdlib>
 #include <limits>
@@ -17,27 +16,15 @@ namespace dungeon {
 
 namespace {
 
-// A room's interior rectangle (walkable squares only; walls surround it).
-struct Rect {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
+using rooms::Link;
+using rooms::Rect;
 
-    Position centre() const { return {x + width / 2, y + height / 2}; }
-
-    // True if the rectangles overlap or are closer than `gap` squares apart.
-    bool tooClose(const Rect& other, int gap) const
-    {
-        return x - gap < other.x + other.width && other.x - gap < x + width && y - gap < other.y + other.height &&
-               other.y - gap < y + height;
-    }
-};
-
-struct Link {
-    std::size_t a = 0;
-    std::size_t b = 0;
-};
+// True if the rectangles overlap or are closer than `gap` squares apart.
+bool tooClose(const Rect& a, const Rect& b, int gap)
+{
+    return a.x - gap < b.x + b.width && b.x - gap < a.x + a.width && a.y - gap < b.y + b.height &&
+           b.y - gap < a.y + a.height;
+}
 
 int manhattan(Position a, Position b)
 {
@@ -49,8 +36,8 @@ int manhattan(Position a, Position b)
 std::vector<Rect> placeRooms(const FloorSettings& settings, RandomSource& random)
 {
     const FloorSettings::Rooms& rules = settings.rooms;
-    std::vector<Rect> rooms;
-    for (int attempt = 0; attempt < rules.placementAttempts && static_cast<int>(rooms.size()) < rules.maxRooms;
+    std::vector<Rect> placed;
+    for (int attempt = 0; attempt < rules.placementAttempts && static_cast<int>(placed.size()) < rules.maxRooms;
          ++attempt) {
         Rect room;
         room.width = random.uniformInt(rules.minSize, rules.maxSize);
@@ -61,12 +48,12 @@ std::vector<Rect> placeRooms(const FloorSettings& settings, RandomSource& random
         room.x = random.uniformInt(1, settings.width - 1 - room.width);
         room.y = random.uniformInt(1, settings.height - 1 - room.height);
         const bool fits =
-            std::none_of(rooms.begin(), rooms.end(), [&](const Rect& placed) { return room.tooClose(placed, 1); });
+            std::none_of(placed.begin(), placed.end(), [&](const Rect& other) { return tooClose(room, other, 1); });
         if (fits) {
-            rooms.push_back(room);
+            placed.push_back(room);
         }
     }
-    return rooms;
+    return placed;
 }
 
 // Prim's algorithm over the complete graph of room centres (Manhattan distance).
@@ -102,58 +89,6 @@ std::vector<Link> minimumSpanningTree(const std::vector<Rect>& rooms)
     return tree;
 }
 
-void carveRoom(Floor& floor, const Rect& room)
-{
-    std::vector<Position> tiles;
-    for (int y = room.y; y < room.y + room.height; ++y) {
-        for (int x = room.x; x < room.x + room.width; ++x) {
-            floor.setTile({x, y}, Tile::Floor);
-            tiles.push_back({x, y});
-        }
-    }
-    floor.addRegion(RegionKind::Room, std::move(tiles));
-}
-
-void carveLine(Floor& floor, Position from, Position to)
-{
-    const Position step{(to.x > from.x) - (to.x < from.x), (to.y > from.y) - (to.y < from.y)};
-    for (Position at = from;; at = at + step) {
-        floor.setTile(at, Tile::Floor);
-        if (at == to) {
-            break;
-        }
-    }
-}
-
-// An L-shaped one-square corridor between the two rooms' centres; the bend side is random.
-void carveCorridor(Floor& floor, const Rect& a, const Rect& b, RandomSource& random)
-{
-    const Position from = a.centre();
-    const Position to = b.centre();
-    const Position bend = random.uniformInt(0, 1) == 0 ? Position{to.x, from.y} : Position{from.x, to.y};
-    carveLine(floor, from, bend);
-    carveLine(floor, bend, to);
-}
-
-Position randomTileIn(const Rect& room, RandomSource& random)
-{
-    return {random.uniformInt(room.x, room.x + room.width - 1), random.uniformInt(room.y, room.y + room.height - 1)};
-}
-
-// Mixes seed and depth into one well-spread engine seed (splitmix64 finaliser).
-std::uint64_t floorSeed(std::uint64_t seed, int depth)
-{
-    std::uint64_t z = seed + 0x9E3779B97F4A7C15ull * static_cast<std::uint64_t>(depth);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-    return z ^ (z >> 31);
-}
-
-bool sameLink(const Link& x, const Link& y)
-{
-    return (x.a == y.a && x.b == y.b) || (x.a == y.b && x.b == y.a);
-}
-
 // The possible links between neighbouring rooms: each room paired with its few nearest rooms.
 std::vector<Link> neighbourLinks(const std::vector<Rect>& rooms)
 {
@@ -172,7 +107,7 @@ std::vector<Link> neighbourLinks(const std::vector<Rect>& rooms)
         others.resize(std::min(others.size(), neighboursPerRoom));
         for (const std::size_t j : others) {
             const Link link{std::min(i, j), std::max(i, j)};
-            if (std::none_of(links.begin(), links.end(), [&](const Link& l) { return sameLink(l, link); })) {
+            if (std::none_of(links.begin(), links.end(), [&](const Link& l) { return rooms::sameLink(l, link); })) {
                 links.push_back(link);
             }
         }
@@ -180,52 +115,23 @@ std::vector<Link> neighbourLinks(const std::vector<Rect>& rooms)
     return links;
 }
 
-template <typename T>
-void shuffle(std::vector<T>& items, RandomSource& random)
-{
-    for (int i = static_cast<int>(items.size()) - 1; i > 0; --i) {
-        std::swap(items[static_cast<std::size_t>(i)], items[static_cast<std::size_t>(random.uniformInt(0, i))]);
-    }
-}
-
 // Rooms joined into one connected, loop-containing layout, or nullopt if this attempt's rooms
 // could not make a loop (e.g. too few of them).
-std::optional<Floor> tryLayout(const FloorSettings& settings, RandomSource& random, std::vector<Rect>& rooms)
+std::optional<Floor> tryLayout(const FloorSettings& settings, RandomSource& random, std::vector<Rect>& placed)
 {
-    rooms = placeRooms(settings, random);
-    if (rooms.size() < 3) {
+    placed = placeRooms(settings, random);
+    if (placed.size() < 3) {
         return std::nullopt;
     }
     Floor floor{settings.width, settings.height, Tile::Wall};
-    for (const Rect& room : rooms) {
-        carveRoom(floor, room);
+    for (const Rect& room : placed) {
+        rooms::carveRoom(floor, room);
     }
-    const std::vector<Link> tree = minimumSpanningTree(rooms);
+    const std::vector<Link> tree = minimumSpanningTree(placed);
     for (const Link& link : tree) {
-        carveCorridor(floor, rooms[link.a], rooms[link.b], random);
+        rooms::carveCorridor(floor, placed[link.a], placed[link.b], random);
     }
-
-    // Loop corridors: loopPercent of the neighbour links, at least one, never repeating a tree link.
-    const std::vector<Link> neighbours = neighbourLinks(rooms);
-    std::vector<Link> extras;
-    for (const Link& link : neighbours) {
-        if (std::none_of(tree.begin(), tree.end(), [&](const Link& t) { return sameLink(t, link); })) {
-            extras.push_back(link);
-        }
-    }
-    shuffle(extras, random);
-    const auto wanted = static_cast<std::size_t>(
-        std::max(1, (settings.loopPercent * static_cast<int>(neighbours.size()) + 50) / 100));
-    std::size_t carved = 0;
-    for (const Link& link : extras) {
-        // Past the wanted count, keep adding only until a corridor actually closes a loop.
-        if (carved >= wanted && hasLoop(floor)) {
-            break;
-        }
-        carveCorridor(floor, rooms[link.a], rooms[link.b], random);
-        ++carved;
-    }
-    if (!hasLoop(floor)) {
+    if (!rooms::addLoopCorridors(floor, placed, tree, neighbourLinks(placed), settings.loopPercent, random)) {
         return std::nullopt;
     }
     return floor;
@@ -235,30 +141,20 @@ std::optional<Floor> tryLayout(const FloorSettings& settings, RandomSource& rand
 
 GeneratedFloor RoomsAndCorridorsGenerator::generate(std::uint64_t seed, int depth, const FloorSettings& settings) const
 {
-    SeededRandom random{floorSeed(seed, depth)};
+    SeededRandom random{rooms::mixSeed(seed, depth)};
 
     // A failed attempt draws fresh rooms from the same stream, so the result is still a pure
     // function of seed, depth and settings.
     constexpr int maxAttempts = 50;
-    std::vector<Rect> rooms;
+    std::vector<Rect> placed;
     std::optional<Floor> layout;
     for (int attempt = 0; attempt < maxAttempts && !layout; ++attempt) {
-        layout = tryLayout(settings, random, rooms);
+        layout = tryLayout(settings, random, placed);
     }
     if (!layout) {
         throw std::invalid_argument("RoomsAndCorridorsGenerator: settings leave no room for a looped floor");
     }
-    Floor floor = std::move(*layout);
-
-    const auto startRoom = static_cast<std::size_t>(random.uniformInt(0, static_cast<int>(rooms.size()) - 1));
-    const Position start = randomTileIn(rooms[startRoom], random);
-
-    const Region& stairRegion = farthestRegion(floor, start);
-    const Position downStair = stairRegion.tiles[static_cast<std::size_t>(
-        random.uniformInt(0, static_cast<int>(stairRegion.tiles.size()) - 1))];
-    floor.setTile(downStair, Tile::DownStair);
-
-    return {std::move(floor), start, downStair};
+    return rooms::placeStartAndStair(std::move(*layout), placed, random);
 }
 
 } // namespace dungeon

@@ -74,6 +74,12 @@ TEST(CaveConfig, ARegionSizeThatCannotSplitTheFloorIsRejected)
               "floor.caves.regionSize");
 }
 
+TEST(CaveConfig, CavesAreInTheDefaultAndShippedGeneratorMix)
+{
+    EXPECT_GT(FloorSettings::GeneratorWeights{}.caves, 0);
+    EXPECT_GT(loadContentDirectory(shippedGameDataDirectory()).settings.floor.generatorWeights.caves, 0);
+}
+
 TEST(CaveConfig, AMissingCaveFieldIsNamedByItsFullPath)
 {
     EXPECT_EQ(fieldRejected(R"({ "fillPercent": 45, "regionSize": 20 })"), "floor.caves.smoothingPasses");

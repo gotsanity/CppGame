@@ -33,6 +33,17 @@ struct FloorSettings {
         friend bool operator==(const Caves&, const Caves&) = default;
     } caves;
 
+    // How often each generator builds a floor: relative weights for the per-floor roll in
+    // World/FloorGeneratorSelection.h (0 = never). config.json's "floor.generators" sets these by
+    // the names in that file's table. A new generator adds one field here.
+    struct GeneratorWeights {
+        int roomsAndCorridors = 1;
+        int bsp = 1;
+        int caves = 1;
+
+        friend bool operator==(const GeneratorWeights&, const GeneratorWeights&) = default;
+    } generatorWeights;
+
     friend bool operator==(const FloorSettings&, const FloorSettings&) = default;
 };
 

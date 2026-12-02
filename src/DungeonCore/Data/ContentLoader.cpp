@@ -2,10 +2,12 @@
 
 #include "Data/ContentError.h"
 #include "Data/JsonFields.h"
+#include "World/FloorGeneratorSelection.h"
 
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <span>
 #include <string>
 #include <system_error>
 
@@ -50,6 +52,38 @@ FloorSettings::Caves parseCaveSettings(const JsonFields& fields, const FloorSett
     return caves;
 }
 
+// "generators": { "<name>": weight, ... } with names from World/FloorGeneratorSelection.cpp's
+// table. A generator left out is never used.
+FloorSettings::GeneratorWeights parseGeneratorWeights(const JsonFields& generators, const JsonFields& floor)
+{
+    const std::span<const FloorGeneratorOption> options = floorGeneratorOptions();
+    for (const std::string& key : generators.keys()) {
+        const bool known = std::any_of(
+            options.begin(), options.end(), [&](const FloorGeneratorOption& option) { return option.name == key; });
+        if (!known) {
+            generators.fail(key, "is not a floor generator");
+        }
+    }
+
+    FloorSettings::GeneratorWeights weights;
+    int total = 0;
+    for (const FloorGeneratorOption& option : options) {
+        int& weight = weights.*option.weight;
+        weight = 0;
+        if (generators.has(option.name)) {
+            weight = generators.requiredInt(option.name);
+            if (weight < 0) {
+                generators.fail(option.name, "must be 0 or more, got " + std::to_string(weight));
+            }
+            total += weight;
+        }
+    }
+    if (total == 0) {
+        floor.fail("generators", "must give at least one generator a weight above 0");
+    }
+    return weights;
+}
+
 FloorSettings parseFloorSettings(const JsonFields& fields)
 {
     // Rooms need a wall square on every side, so the smallest workable floor is a few rooms wide.
@@ -90,6 +124,10 @@ FloorSettings parseFloorSettings(const JsonFields& fields)
     // Optional: without a "caves" sub-section the cave defaults apply.
     if (fields.has("caves")) {
         floor.caves = parseCaveSettings(fields.requiredObject("caves"), floor);
+    }
+    // Optional: without "generators" every generator keeps its default weight.
+    if (fields.has("generators")) {
+        floor.generatorWeights = parseGeneratorWeights(fields.requiredObject("generators"), fields);
     }
     return floor;
 }
