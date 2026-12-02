@@ -14,6 +14,8 @@ inline constexpr WORD white = grey | FOREGROUND_INTENSITY;
 inline constexpr WORD darkGrey = FOREGROUND_INTENSITY;
 inline constexpr WORD yellow = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY;
 inline constexpr WORD red = FOREGROUND_RED | FOREGROUND_INTENSITY;
+inline constexpr WORD cyan = FOREGROUND_GREEN | FOREGROUND_BLUE | FOREGROUND_INTENSITY;
+inline constexpr WORD highlight = BACKGROUND_RED | BACKGROUND_GREEN | BACKGROUND_BLUE; // black on grey
 inline constexpr WORD combatBanner = grey | FOREGROUND_INTENSITY | BACKGROUND_RED;
 } // namespace colour
 

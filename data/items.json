@@ -1,0 +1,13 @@
+{
+  "items": [
+    { "id": "potion-of-healing", "name": "Potion of Healing", "glyph": "!", "kind": "consumable",
+      "value": 50, "effect": { "heal": "2d4+2" } },
+    { "id": "potion-of-greater-healing", "name": "Potion of Greater Healing", "glyph": "!", "kind": "consumable",
+      "value": 150, "effect": { "heal": "4d4+4" } },
+    { "id": "dagger", "name": "Dagger", "glyph": ")", "kind": "weapon", "value": 2 },
+    { "id": "shortsword", "name": "Shortsword", "glyph": ")", "kind": "weapon", "value": 10 },
+    { "id": "longsword", "name": "Longsword", "glyph": ")", "kind": "weapon", "value": 15 },
+    { "id": "leather-armour", "name": "Leather Armour", "glyph": "[", "kind": "armour", "value": 10 },
+    { "id": "shield", "name": "Shield", "glyph": "[", "kind": "shield", "value": 10 }
+  ]
+}

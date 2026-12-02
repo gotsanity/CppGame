@@ -222,6 +222,7 @@ void Game::playerAttack(Monster& target)
         return;
     }
     log_.add("The " + definition.name + " dies.");
+    dropLoot(target);
     encounter_->leave(target.id);
     const int deadId = target.id;
     std::erase_if(monsters_, [&](const Monster& monster) { return monster.id == deadId; });
@@ -273,6 +274,7 @@ void Game::combatStep(Direction direction)
     }
     player_ = target;
     revealAroundPlayer();
+    pickUpHere(false); // picking things up is free
     checkDetection();
 }
 

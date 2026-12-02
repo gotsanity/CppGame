@@ -1,6 +1,7 @@
 #include "Data/ContentLoader.h"
 
 #include "Data/ContentError.h"
+#include "Data/ItemContent.h"
 #include "Data/JsonFields.h"
 #include "World/FloorGeneratorSelection.h"
 
@@ -19,6 +20,8 @@ namespace {
 
 constexpr const char* configFile = "config.json";
 constexpr const char* monstersFile = "monsters.json";
+constexpr const char* itemsFile = "items.json";
+constexpr const char* lootFile = "loot.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -264,6 +267,16 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto monsters = files.find(monstersFile); monsters != files.end()) {
         const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
         content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
+    }
+
+    // Optional: without items.json there are no items; without loot.json monsters drop nothing.
+    if (const auto items = files.find(itemsFile); items != files.end()) {
+        const nlohmann::json itemsJson = parseDataFile(itemsFile, items->second);
+        content.items = parseItems(JsonFields{itemsJson, itemsFile});
+    }
+    if (const auto loot = files.find(lootFile); loot != files.end()) {
+        const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
+        content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);
     }
     return content;
 }

@@ -30,6 +30,7 @@ public:
     int requiredInt(std::string_view key) const;
     // As requiredInt, but the value must also be >= 1.
     int requiredPositiveInt(std::string_view key) const;
+    bool requiredBool(std::string_view key) const;
     JsonFields requiredObject(std::string_view key) const;
     // A non-empty string.
     std::string requiredString(std::string_view key) const;
