@@ -77,6 +77,9 @@ std::vector<Command> KeyboardInput::poll(Clock::time_point now)
     if (pressed(endTurn_)) {
         commands.emplace_back(EndTurnCommand{});
     }
+    if (pressed(bonusAttack_)) {
+        commands.emplace_back(OffHandAttackCommand{});
+    }
 
     bool changed = false;
     for (Key& key : wasd_) {
@@ -161,6 +164,15 @@ void KeyboardInput::pollInventoryScreen(std::vector<Command>& commands)
     }
     if (wasPressed(drop_)) {
         inventoryKeys_.push_back(InventoryKey::Drop);
+    }
+    if (wasPressed(offHand_)) {
+        inventoryKeys_.push_back(InventoryKey::EquipOffHand);
+    }
+    for (std::size_t i = 0; i < unequip_.size(); ++i) {
+        if (wasPressed(unequip_[i])) {
+            inventoryKeys_.push_back(
+                static_cast<InventoryKey>(static_cast<int>(InventoryKey::Unequip1) + static_cast<int>(i)));
+        }
     }
 }
 

@@ -10,7 +10,8 @@
 namespace dungeon::test {
 
 // A hero with round numbers: STR 16 (+3), DEX 10 (+0), proficiency +2, 20 HP, AC 16, speed 30,
-// a 1d8 STR weapon. So a melee attack is d20 + 5 and deals 1d8 + 3.
+// and no gear: its natural AC is 16 and its bare hands hit like a 1d8 STR weapon, so tests need
+// no item data. A melee attack is d20 + 5 and deals 1d8 + 3. (Equipment tests equip real items.)
 inline PlayerCharacter testHero()
 {
     PlayerCharacter hero;
@@ -18,9 +19,9 @@ inline PlayerCharacter testHero()
     hero.proficiencyBonus = 2;
     hero.maxHitPoints = 20;
     hero.hitPoints = 20;
-    hero.armourClass = 16;
+    hero.unarmouredArmourClass = 16; // + DEX 0
     hero.speed = 30;
-    hero.weapon = Weapon{"Longsword", DiceExpression{1, 8, 0}, Ability::Strength};
+    hero.unarmed = Weapon{"Longsword", DiceExpression{1, 8, 0}, Ability::Strength};
     return hero;
 }
 

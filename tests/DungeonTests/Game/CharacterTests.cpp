@@ -98,12 +98,12 @@ TEST(Character, StartingGearIsWornAndCarried)
     const PlayerStats stats = game.snapshot().stats;
     EXPECT_EQ(itemIn(stats, "Main hand"), "Longsword");
     EXPECT_EQ(itemIn(stats, "Off hand"), "Shield");
-    EXPECT_EQ(itemIn(stats, "Armour"), "Chain mail");
+    EXPECT_EQ(itemIn(stats, "Armour"), "Chain Mail");
+    EXPECT_EQ(itemIn(stats, "Cloak"), "");
 
-    const PlayerCharacter& character = game.playerCharacter();
-    EXPECT_EQ(character.weapon.damage, (DiceExpression{1, 8, 0}));
-    EXPECT_EQ(character.weapon.ability, Ability::Strength);
-    EXPECT_EQ(character.pack, std::vector<std::string>{"Dungeoneer's pack"});
+    const std::vector<InventorySlotView> pack = game.snapshot().inventory;
+    ASSERT_EQ(pack.size(), 1u);
+    EXPECT_EQ(pack[0].name, "Dungeoneer's Pack");
 }
 
 TEST(Character, TheClassGivesHitDieAndSavingThrowsAndTheRaceSpeed)
@@ -112,7 +112,6 @@ TEST(Character, TheClassGivesHitDieAndSavingThrowsAndTheRaceSpeed)
     EXPECT_EQ(rogue.hitDie, 8);
     EXPECT_EQ(rogue.savingThrowProficiencies, (std::vector<Ability>{Ability::Dexterity, Ability::Intelligence}));
     EXPECT_EQ(rogue.speed, 25);
-    EXPECT_EQ(rogue.weapon.ability, Ability::Dexterity);
 }
 
 TEST(Character, AGameWithACharacterStartsExploring)

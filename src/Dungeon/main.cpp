@@ -189,8 +189,28 @@ void handleInventoryKey(dungeon::input::InventoryKey key, dungeon::view::Invento
     case InventoryKey::Toggle: screen.open = !screen.open; break;
     case InventoryKey::Up: --screen.cursor; break;
     case InventoryKey::Down: ++screen.cursor; break;
-    case InventoryKey::Use: game.submit(dungeon::UseItemCommand{screen.cursor}); break;
+    case InventoryKey::Use: {
+        // E uses a potion, or equips gear in its usual slot.
+        const std::vector<dungeon::InventorySlotView> pack = game.snapshot().inventory;
+        const bool gear = screen.cursor >= 0 && screen.cursor < static_cast<int>(pack.size())
+            && pack[static_cast<std::size_t>(screen.cursor)].equippable;
+        if (gear) {
+            game.submit(dungeon::EquipCommand{screen.cursor, std::nullopt});
+        }
+        else {
+            game.submit(dungeon::UseItemCommand{screen.cursor});
+        }
+        break;
+    }
     case InventoryKey::Drop: game.submit(dungeon::DropItemCommand{screen.cursor}); break;
+    case InventoryKey::EquipOffHand:
+        game.submit(dungeon::EquipCommand{screen.cursor, dungeon::EquipmentSlot::OffHand});
+        break;
+    default: { // Unequip1..Unequip7
+        const int slot = static_cast<int>(key) - static_cast<int>(InventoryKey::Unequip1);
+        game.submit(dungeon::UnequipCommand{dungeon::allEquipmentSlots[static_cast<std::size_t>(slot)]});
+        break;
+    }
     }
     screen.clampTo(static_cast<int>(game.snapshot().inventory.size()));
 }

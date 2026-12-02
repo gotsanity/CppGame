@@ -16,16 +16,26 @@ namespace dungeon::input {
 // diagonal. The facade only ever sees the result: MoveCommand when the held direction changes
 // (the facade repeats it at the movement interval), StopMovingCommand when all keys are released.
 // P toggles pause; the '.'/'>' key descends; F attacks (the nearest monster in reach); Space
-// ends the turn in combat; G picks up; I opens the inventory screen; Esc requests quit.
+// ends the turn in combat; B makes the off-hand (bonus action) attack; G picks up; I opens the
+// inventory screen; Esc requests quit.
 //
-// While the inventory screen is open (setInventoryOpen), WASD don't move: W/S, E (use),
-// X (drop) and I/Esc (close) come out as InventoryKeys for the screen to act on instead.
+// While the inventory screen is open (setInventoryOpen), WASD don't move: W/S, E (use or
+// equip), R (equip in the off hand), X (drop), 1-7 (unequip that equipment slot) and I/Esc
+// (close) come out as InventoryKeys for the screen to act on instead.
 enum class InventoryKey {
     Toggle, // open or close the screen
     Up,
     Down,
     Use,
     Drop,
+    EquipOffHand,
+    Unequip1, // Unequip1 + n unequips equipment slot n (EquipmentSlot order), n = 0..6
+    Unequip2,
+    Unequip3,
+    Unequip4,
+    Unequip5,
+    Unequip6,
+    Unequip7,
 };
 
 // While trading (setShopOpen), WASD don't move either: W/S pick a line, A/D switch between the
@@ -82,6 +92,9 @@ private:
     Key escape_{0x1B}; // VK_ESCAPE
     Key use_{'E'};
     Key drop_{'X'};
+    Key offHand_{'R'};
+    Key bonusAttack_{'B'};
+    std::array<Key, 7> unequip_{{{'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}}};
     bool inventoryOpen_ = false;
     bool shopOpen_ = false;
     std::vector<ShopKey> shopKeys_;

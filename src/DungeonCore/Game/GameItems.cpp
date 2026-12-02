@@ -189,8 +189,8 @@ std::vector<InventorySlotView> Game::inventoryView() const
     std::vector<InventorySlotView> views;
     for (const Item& item : inventory_.slots()) {
         const ItemDefinition& definition = content_.items[item.definition];
-        views.push_back(InventorySlotView{
-            definition.name, definition.glyph, definition.kind, item.quantity, definition.effect.has_value()});
+        views.push_back(InventorySlotView{definition.name, definition.glyph, definition.kind, item.quantity,
+            definition.effect.has_value(), defaultSlotFor(definition, character_.equipment).has_value()});
     }
     return views;
 }

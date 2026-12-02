@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Abilities.h"
+#include "Items/Equipment.h"
 #include "World/Direction.h"
 
 #include <optional>
@@ -66,6 +67,35 @@ struct DropItemCommand {
     int slot = 0;
 };
 
+// Wear or wield the item in inventory slot `slot`, in equipment slot `to` (by default the
+// item's usual slot: weapons in the main hand, shields in the off hand, rings in the first free
+// ring slot; name OffHand to hold a light weapon there). Whatever was in that slot goes back to
+// the pack. Refused, with a log line, when the item doesn't fit (Items/Equipment.h:
+// equipProblem). Free; in combat on your turn only, and armour can't be changed in a fight.
+struct EquipCommand {
+    int slot = 0;
+    std::optional<EquipmentSlot> to;
+};
+
+// Take off what is in equipment slot `slot` and put it in the pack (refused when the pack is
+// full). Free; in combat on your turn only, and not armour.
+struct UnequipCommand {
+    EquipmentSlot slot = EquipmentSlot::MainHand;
+};
+
+// Drop what is in equipment slot `slot` onto the player's square (it needs no room in the pack).
+// Free; in combat on your turn only, and not armour.
+struct DropEquippedCommand {
+    EquipmentSlot slot = EquipmentSlot::MainHand;
+};
+
+// Combat, on your turn, after attacking with your action: attack with the light weapon in your
+// off hand, spending your bonus action (5e two-weapon fighting: no ability modifier to damage).
+// `target` as for AttackCommand.
+struct OffHandAttackCommand {
+    std::optional<int> target;
+};
+
 // Spend the oldest pending ability score improvement (PlayerStats::pendingAbilityPoints).
 // A 2-point (5e) improvement: +2 to `first`, or +1 to `first` and +1 to `second`. A 1-point
 // improvement (past level 20): +1 to `first`, with no `second`. Refused (with a log line) if none
@@ -102,6 +132,10 @@ using Command = std::variant<
     PickUpCommand,
     UseItemCommand,
     DropItemCommand,
+    EquipCommand,
+    UnequipCommand,
+    DropEquippedCommand,
+    OffHandAttackCommand,
     ImproveAbilitiesCommand,
     BuyCommand,
     SellCommand,

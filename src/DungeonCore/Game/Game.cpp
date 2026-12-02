@@ -218,6 +218,7 @@ void Game::advanceOneTick()
 void Game::setPlayerCharacter(const PlayerCharacter& character)
 {
     character_ = character;
+    refreshArmourClass();
     if (character_.trait.revealRadius) {
         setPlayerRevealRadius(*character_.trait.revealRadius);
     }
@@ -260,11 +261,7 @@ Snapshot Game::snapshot() const
     stats.hp = character_.hitPoints;
     stats.maxHp = character_.maxHitPoints;
     stats.armourClass = character_.armourClass;
-    if (stats.equipment.size() >= 3) {
-        stats.equipment[0].item = character_.weapon.name; // main hand
-        stats.equipment[1].item = character_.offHandName;
-        stats.equipment[2].item = character_.armourName;
-    }
+    stats.equipment = equipmentView();
     stats.className = character_.className;
     stats.raceName = character_.raceName;
     stats.traitName = character_.trait.name;

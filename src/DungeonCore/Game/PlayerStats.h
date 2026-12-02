@@ -7,7 +7,9 @@
 
 namespace dungeon {
 
-// One equipment slot and what is in it (empty `item` means the slot is empty).
+// One equipment slot and what is in it (empty `item` means the slot is empty). PlayerStats lists
+// them in EquipmentSlot order (Items/Equipment.h); a ranged weapon shows its ammo left,
+// e.g. "Shortbow (20)".
 struct EquippedItem {
     std::string slot;
     std::string item;

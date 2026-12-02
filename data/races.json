@@ -27,7 +27,7 @@
       }
     },
     {
-      "id": "halfling", "name": "Halfling", "speed": 25,
+      "id": "halfling", "name": "Halfling", "speed": 25, "size": "small",
       "abilityBonuses": { "dex": 2, "cha": 1 },
       "trait": {
         "id": "lucky", "name": "Lucky",

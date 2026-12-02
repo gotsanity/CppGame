@@ -19,7 +19,7 @@ inline std::string healingPotionJson(const std::string& id = "potion", const std
         "stackable": true, "effect": { "heal": ")" + dice + R"(" } })";
 }
 
-// A plain item that does not stack (a weapon with no stats yet).
+// A plain item that does not stack (a weapon without a "weapon" section: improvised, 1d4).
 inline std::string plainItemJson(const std::string& id, const std::string& name = "Dagger")
 {
     return R"({ "id": ")" + id + R"(", "name": ")" + name + R"j(", "glyph": ")", "kind": "weapon" })j";

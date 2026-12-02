@@ -29,12 +29,10 @@ constexpr int proficiencyBonusForLevel(int level)
 // Every score plus the race's bonus to it.
 AbilityScores applyRacialBonuses(const AbilityScores& rolled, const RaceDefinition& race);
 
-// Level-1 AC from the class's starting armour and shield and the DEX modifier (see StartingArmour).
-int startingArmourClass(const StartingGear& gear, int dexterityModifier);
-
 // A level-1 character from rolled scores, a class and a race: racial bonuses applied, HP = hit
-// die + CON modifier (at least 1), AC from the starting gear, proficiency +2, the race's speed
-// and trait, the class's saving throws and starting gear.
+// die + CON modifier (at least 1), proficiency +2, the race's speed, size and trait, the class's
+// saving throws. It has no gear yet (AC 10 + DEX): Game equips the class's starting gear, which
+// is items from items.json.
 PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinition& characterClass,
     const RaceDefinition& race);
 

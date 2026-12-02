@@ -44,6 +44,7 @@ struct InventorySlotView {
     ItemKind kind = ItemKind::Misc;
     int quantity = 1;
     bool usable = false; // UseItemCommand does something with it (a potion)
+    bool equippable = false; // EquipCommand can wear or wield it
 };
 
 // One thing the merchant sells.
