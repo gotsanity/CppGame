@@ -16,6 +16,7 @@ wchar_t glyphFor(Tile tile)
     switch (tile) {
     case Tile::Wall: return L'#';
     case Tile::Floor: return L'.';
+    case Tile::DownStair: return L'>';
     }
     return L'?';
 }

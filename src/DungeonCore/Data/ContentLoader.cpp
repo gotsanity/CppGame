@@ -3,6 +3,7 @@
 #include "Data/ContentError.h"
 #include "Data/JsonFields.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -23,6 +24,45 @@ const std::string& requiredFile(const ContentFiles& files, const std::string& na
     return found->second;
 }
 
+FloorSettings parseFloorSettings(const JsonFields& fields)
+{
+    // Rooms need a wall square on every side, so the smallest workable floor is a few rooms wide.
+    constexpr int minimumFloorSide = 10;
+
+    FloorSettings floor;
+    floor.width = fields.requiredPositiveInt("width");
+    if (floor.width < minimumFloorSide) {
+        fields.fail("width", "must be at least " + std::to_string(minimumFloorSide));
+    }
+    floor.height = fields.requiredPositiveInt("height");
+    if (floor.height < minimumFloorSide) {
+        fields.fail("height", "must be at least " + std::to_string(minimumFloorSide));
+    }
+    floor.loopPercent = fields.requiredInt("loopPercent");
+    if (floor.loopPercent < 0 || floor.loopPercent > 100) {
+        fields.fail("loopPercent", "must be between 0 and 100, got " + std::to_string(floor.loopPercent));
+    }
+
+    const JsonFields rooms = fields.requiredObject("rooms");
+    floor.rooms.minSize = rooms.requiredPositiveInt("minSize");
+    floor.rooms.maxSize = rooms.requiredPositiveInt("maxSize");
+    if (floor.rooms.maxSize < floor.rooms.minSize) {
+        rooms.fail("maxSize", "must be at least minSize (" + std::to_string(floor.rooms.minSize) + ")");
+    }
+    // Three rooms side by side (each with a wall between) must fit, or no looped floor is possible.
+    const int widestFit = (std::min(floor.width, floor.height) - 4) / 3;
+    if (floor.rooms.maxSize > widestFit) {
+        rooms.fail("maxSize", "must be at most " + std::to_string(widestFit) + " to fit three rooms across a " +
+                                  std::to_string(floor.width) + "x" + std::to_string(floor.height) + " floor");
+    }
+    floor.rooms.maxRooms = rooms.requiredPositiveInt("maxRooms");
+    if (floor.rooms.maxRooms < 3) {
+        rooms.fail("maxRooms", "must be at least 3 so floors can have loops");
+    }
+    floor.rooms.placementAttempts = rooms.requiredPositiveInt("placementAttempts");
+    return floor;
+}
+
 Settings parseSettings(const JsonFields& fields)
 {
     Settings settings;
@@ -35,6 +75,11 @@ Settings parseSettings(const JsonFields& fields)
     settings.monsterWanderIntervalMs.max = wander.requiredPositiveInt("max");
     if (settings.monsterWanderIntervalMs.max < settings.monsterWanderIntervalMs.min) {
         wander.fail("max", "must be at least min (" + std::to_string(settings.monsterWanderIntervalMs.min) + ")");
+    }
+
+    // Optional: without a "floor" section the FloorSettings defaults apply.
+    if (fields.has("floor")) {
+        settings.floor = parseFloorSettings(fields.requiredObject("floor"));
     }
     return settings;
 }

@@ -19,6 +19,9 @@ class JsonFields {
 public:
     JsonFields(const nlohmann::json& object, std::string file, std::string path = {});
 
+    // True if the object has `key` (for optional sections that fall back to defaults).
+    bool has(std::string_view key) const;
+
     int requiredInt(std::string_view key) const;
     // As requiredInt, but the value must also be >= 1.
     int requiredPositiveInt(std::string_view key) const;

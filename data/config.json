@@ -2,5 +2,11 @@
   "ticksPerSecond": 20,
   "moveIntervalMs": 150,
   "chordWindowMs": 60,
-  "monsterWanderIntervalMs": { "min": 500, "max": 1000 }
+  "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
+  "floor": {
+    "width": 160,
+    "height": 60,
+    "loopPercent": 20,
+    "rooms": { "minSize": 4, "maxSize": 12, "maxRooms": 30, "placementAttempts": 300 }
+  }
 }

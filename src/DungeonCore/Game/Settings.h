@@ -1,5 +1,7 @@
 #pragma once
 
+#include "World/FloorSettings.h"
+
 #include <algorithm>
 
 namespace dungeon {
@@ -22,6 +24,9 @@ struct Settings {
     int chordWindowMs = 60;
     // Each monster takes a wander step on its own timer, re-rolled in this range.
     MillisecondRange monsterWanderIntervalMs{500, 1000};
+
+    // Floor generation tuning (size, loop percentage, room limits).
+    FloorSettings floor;
 
     // A duration in whole ticks (rounded to nearest, at least one tick).
     constexpr int ticksFor(int milliseconds) const

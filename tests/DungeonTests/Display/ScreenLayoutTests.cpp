@@ -1,9 +1,11 @@
 #include "Display/ScreenLayout.h"
 #include "Display/Viewport.h"
+#include "Support/FloorChecks.h"
 #include "Support/TestGame.h"
 
 #include <gtest/gtest.h>
 
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -63,13 +65,23 @@ TEST(ScreenLayout, WalkingAcrossTheStartingFloorScrollsTheMapView)
             layout::map.height);
     };
 
-    moveRepeatedly(game, Direction::West, game.snapshot().floor.width());
-    const Position westOrigin = viewFor(game.snapshot()).origin();
-    moveRepeatedly(game, Direction::East, game.snapshot().floor.width());
-    const Position eastOrigin = viewFor(game.snapshot()).origin();
+    // Walk to the reachable square horizontally farthest from the start.
+    const Snapshot before = game.snapshot();
+    Position target = before.playerPosition;
+    for (int y = 0; y < before.floor.height(); ++y) {
+        for (int x = 0; x < before.floor.width(); ++x) {
+            if (before.floor.isWalkable({x, y}) &&
+                std::abs(x - before.playerPosition.x) > std::abs(target.x - before.playerPosition.x)) {
+                target = {x, y};
+            }
+        }
+    }
+    const std::vector<Position> steps = shortestPathSteps(before.floor, before.playerPosition, target);
+    ASSERT_FALSE(steps.empty());
+    walkSteps(game, steps);
+    ASSERT_EQ(game.snapshot().playerPosition, target);
 
-    EXPECT_EQ(westOrigin.x, 0);
-    EXPECT_GT(eastOrigin.x, westOrigin.x);
+    EXPECT_NE(viewFor(game.snapshot()).origin().x, viewFor(before).origin().x);
 }
 
 TEST(MessageLogView, ShowsTheLatestLinesWithTheNewestAtTheBottom)

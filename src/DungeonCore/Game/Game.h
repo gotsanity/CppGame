@@ -8,6 +8,7 @@
 #include "Game/Settings.h"
 #include "Game/Snapshot.h"
 #include "World/Floor.h"
+#include "World/FloorGenerator.h"
 #include "World/Position.h"
 
 #include <cstdint>
@@ -50,6 +51,7 @@ private:
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
+    std::unique_ptr<FloorGenerator> generator_;
     Floor floor_;
     Position player_;
     std::uint64_t tick_ = 0;
