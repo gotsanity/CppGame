@@ -147,6 +147,43 @@ TEST(SneakAttack, ARangedHitWithAdvantageQualifiesToo)
     EXPECT_EQ(goblinHitPoints(fight.game), 40 - 5 - 6);
 }
 
+TEST(SneakAttack, AppliesToAnAttackMadeThroughTargeting)
+{
+    // Two unaware 40 HP goblins in bow range (ids 1 and 2, 3 and 5 squares away): F opens
+    // targeting, Tab picks the farther one, Enter shoots it with advantage and Sneak Attack.
+    StagedMonster goblin{"goblin", 'g'};
+    goblin.detectionRadius = 0;
+    goblin.hitPoints = 40;
+    StagedFight fight = makeStagedFight({
+        "#########",
+        "#@..g...#",
+        "#>....g.#",
+        "#########",
+    }, goblin.json(), withItems(rogueItems()));
+    fight.game.setPlayerCharacter(rogue());
+    equip(fight.game, "shortbow", "Shortbow");
+    ASSERT_TRUE(fight.game.giveItem("arrow", 5));
+
+    fight.game.submit(TargetAttackCommand{});
+    ASSERT_TRUE(fight.game.snapshot().targeting.has_value());
+    fight.game.submit(NextTargetCommand{});
+    const int target = fight.game.snapshot().targeting->target;
+    fight.dice.forceD20(20); // you win initiative
+    fight.dice.forceD20(1);
+    fight.dice.forceD20(15); // advantage: 15 and 3
+    fight.dice.forceD20(3);
+    fight.dice.forceDie(6, 2); // shortbow: 2 + 3
+    fight.dice.forceDie(6, 6); // sneak attack: 6
+    fight.game.submit(ConfirmTargetCommand{});
+
+    EXPECT_THAT(fight.game.messages(), Contains(HasSubstr("advantage (3 dropped), hit for 5")));
+    EXPECT_THAT(fight.game.messages(), Contains("Sneak Attack: +6 damage (1d6: 6)."));
+    for (const MonsterView& monster : fight.game.snapshot().monsters) {
+        EXPECT_EQ(monster.hitPoints, monster.id == target ? 40 - 5 - 6 : 40) << "goblin " << monster.id;
+    }
+    EXPECT_EQ(fight.dice.pending(), 0u);
+}
+
 TEST(SneakAttack, NotWithoutAdvantage)
 {
     StagedFight fight = goblinFight(rogue(), "rapier", "Rapier", 6); // it spots you first

@@ -4,6 +4,7 @@
 #include "Display/Viewport.h"
 #include "Items/Inventory.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -41,6 +42,14 @@ void drawDividers(console::ScreenBuffer& frame)
     }
 }
 
+// Is `square` in the area preview of the targeting in progress?
+bool inArea(const Snapshot& snapshot, Position square)
+{
+    return snapshot.targeting
+        && std::find(snapshot.targeting->area.begin(), snapshot.targeting->area.end(), square)
+        != snapshot.targeting->area.end();
+}
+
 void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
 {
     const ScreenRect& area = layout::map;
@@ -56,7 +65,8 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
             }
             const Tile tile = floor.tileAt(square);
             const WORD attributes = tile == Tile::Wall ? console::colour::grey : console::colour::darkGrey;
-            frame.put(area.left + column, area.top + row, glyphFor(tile), attributes);
+            frame.put(area.left + column, area.top + row, glyphFor(tile),
+                inArea(snapshot, square) ? console::colour::areaPreview : attributes);
         }
     }
     for (const FloorItemView& item : snapshot.items) { // under the monsters
@@ -69,7 +79,14 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
     for (const MonsterView& monster : snapshot.monsters) {
         const Position square = view.toScreen(monster.position);
         if (square.x >= 0 && square.y >= 0 && square.x < area.width && square.y < area.height) {
-            frame.put(area.left + square.x, area.top + square.y, static_cast<wchar_t>(monster.glyph), console::colour::red);
+            WORD attributes = console::colour::red;
+            if (snapshot.targeting && snapshot.targeting->target == monster.id) {
+                attributes = console::colour::target;
+            }
+            else if (inArea(snapshot, monster.position)) {
+                attributes = console::colour::areaPreview;
+            }
+            frame.put(area.left + square.x, area.top + square.y, static_cast<wchar_t>(monster.glyph), attributes);
         }
     }
     if (snapshot.merchant) {
@@ -79,7 +96,8 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
         }
     }
     const Position player = view.toScreen(snapshot.playerPosition);
-    frame.put(area.left + player.x, area.top + player.y, L'@', console::colour::yellow);
+    frame.put(area.left + player.x, area.top + player.y, L'@',
+        inArea(snapshot, snapshot.playerPosition) ? console::colour::areaPreview : console::colour::yellow);
 }
 
 // The inventory screen, in place of the map view: one line per slot, the cursor's highlighted.
@@ -258,6 +276,11 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
     if (paused) {
         textIn(frame, area, area.height - 2, "PAUSED", console::colour::yellow);
         textIn(frame, area, area.height - 1, "P: resume  Esc: quit", label);
+    }
+    else if (snapshot.targeting) {
+        textIn(frame, area, area.height - 3, "Aiming " + snapshot.targeting->action, console::colour::yellow);
+        textIn(frame, area, area.height - 2, "Tab/Shift+Tab: next/prev", label);
+        textIn(frame, area, area.height - 1, "Enter: confirm  Esc: cancel", label);
     }
     else if (snapshot.mode == GameMode::Merchant) {
         textIn(frame, area, area.height - 2, "Trading with the merchant", label);

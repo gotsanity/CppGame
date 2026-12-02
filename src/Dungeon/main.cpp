@@ -344,6 +344,7 @@ void run()
                 handleShopKey(key, shop, *game);
             }
             input->setInventoryOpen(inventory.open);
+            input->setTargeting(game->snapshot().targeting.has_value());
             for (const int key : menuKeys) {
                 handleAbilityPromptKey(key, abilityPrompt, *game);
             }
