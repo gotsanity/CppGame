@@ -10,6 +10,8 @@ enum class GameMode {
     Exploration,
     Combat,
     Dead,
+    // Trading with the merchant (Snapshot::shop): buy and sell, real time stands still.
+    Merchant,
 };
 
 } // namespace dungeon

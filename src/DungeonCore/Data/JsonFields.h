@@ -31,6 +31,8 @@ public:
     // As requiredInt, but the value must also be >= 1.
     int requiredPositiveInt(std::string_view key) const;
     bool requiredBool(std::string_view key) const;
+    // Any JSON number (integer or not).
+    double requiredNumber(std::string_view key) const;
     JsonFields requiredObject(std::string_view key) const;
     // A non-empty string.
     std::string requiredString(std::string_view key) const;

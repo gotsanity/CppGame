@@ -22,6 +22,7 @@ constexpr const char* configFile = "config.json";
 constexpr const char* monstersFile = "monsters.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
+constexpr const char* merchantFile = "merchant.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -175,6 +176,21 @@ Settings parseSettings(const JsonFields& fields)
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));
     }
+
+    // Optional: "merchant": { "everyFloors"?: 5, "sellRatio"?: 0.5 }.
+    if (fields.has("merchant")) {
+        const JsonFields merchant = fields.requiredObject("merchant");
+        if (merchant.has("everyFloors")) {
+            settings.merchant.everyFloors = merchant.requiredPositiveInt("everyFloors");
+        }
+        if (merchant.has("sellRatio")) {
+            settings.merchant.sellRatio = merchant.requiredNumber("sellRatio");
+            if (!(settings.merchant.sellRatio > 0.0 && settings.merchant.sellRatio < 1.0)) {
+                merchant.fail("sellRatio", "must be above 0 and below 1 (selling pays less than buying), got "
+                        + std::to_string(settings.merchant.sellRatio));
+            }
+        }
+    }
     return settings;
 }
 
@@ -277,6 +293,11 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto loot = files.find(lootFile); loot != files.end()) {
         const nlohmann::json lootJson = parseDataFile(lootFile, loot->second);
         content.loot = parseLoot(JsonFields{lootJson, lootFile}, content.items, content.monsters);
+    }
+    // Optional: without merchant.json the merchant has nothing to sell.
+    if (const auto merchant = files.find(merchantFile); merchant != files.end()) {
+        const nlohmann::json merchantJson = parseDataFile(merchantFile, merchant->second);
+        content.merchant = parseMerchantWares(JsonFields{merchantJson, merchantFile}, content.items);
     }
     return content;
 }

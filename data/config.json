@@ -4,6 +4,7 @@
   "chordWindowMs": 60,
   "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
   "revealRadius": 3,
+  "merchant": { "everyFloors": 5, "sellRatio": 0.5 },
   "floor": {
     "width": 160,
     "height": 60,

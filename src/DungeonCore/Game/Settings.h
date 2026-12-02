@@ -33,6 +33,12 @@ struct Settings {
     // Floor generation tuning (size, loop percentage, room limits).
     FloorSettings floor;
 
+    // The merchant (config.json "merchant"): which floors have one, and what it pays.
+    struct Merchant {
+        int everyFloors = 5;     // a merchant on every floor whose depth is a multiple of this
+        double sellRatio = 0.5;  // selling pays value x this (above 0, below 1: below the buy price)
+    } merchant;
+
     // A duration in whole ticks (rounded to nearest, at least one tick).
     constexpr int ticksFor(int milliseconds) const
     {

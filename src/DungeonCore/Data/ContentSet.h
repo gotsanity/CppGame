@@ -4,6 +4,7 @@
 #include "Game/Settings.h"
 #include "Items/ItemDefinition.h"
 #include "Items/LootTable.h"
+#include "Items/Merchant.h"
 
 #include <vector>
 
@@ -22,6 +23,7 @@ struct ContentSet {
     std::vector<MonsterDefinition> monsters; // from monsters.json (optional file)
     std::vector<ItemDefinition> items; // from items.json (optional file)
     LootTables loot; // from loot.json (optional file; without it monsters drop nothing)
+    MerchantWares merchant; // from merchant.json (optional file; without it the merchant sells nothing)
 };
 
 } // namespace dungeon

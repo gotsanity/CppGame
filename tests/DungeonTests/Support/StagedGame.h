@@ -26,6 +26,9 @@ enum class StagedLayout {
     OneRoom,
     // No regions: the player reveals only within the reveal radius, like in a corridor.
     Corridor,
+    // Squares marked with a digit '1'-'9' are floor, and each digit's squares form one Room;
+    // every other walkable square (including '@' and '>') belongs to no region.
+    NumberedRooms,
 };
 
 class StagedFloorGenerator : public FloorGenerator {
@@ -68,6 +71,19 @@ public:
         }
         if (layout_ == StagedLayout::OneRoom) {
             result.floor.addRegion(RegionKind::Room, std::move(walkable));
+        }
+        if (layout_ == StagedLayout::NumberedRooms) {
+            for (char digit = '1'; digit <= '9'; ++digit) {
+                std::vector<Position> tiles;
+                for (const Position position : walkable) {
+                    if (rows_[static_cast<std::size_t>(position.y)][static_cast<std::size_t>(position.x)] == digit) {
+                        tiles.push_back(position);
+                    }
+                }
+                if (!tiles.empty()) {
+                    result.floor.addRegion(RegionKind::Room, std::move(tiles));
+                }
+            }
         }
         return result;
     }
