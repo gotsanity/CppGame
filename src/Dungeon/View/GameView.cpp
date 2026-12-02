@@ -50,8 +50,8 @@ void drawMap(console::ScreenBuffer& frame, const Snapshot& snapshot)
     for (int row = 0; row < area.height; ++row) {
         for (int column = 0; column < area.width; ++column) {
             const Position square = view.toFloor({column, row});
-            if (!floor.contains(square)) {
-                continue; // padding around a floor smaller than the view
+            if (!snapshot.revealed.isRevealed(square)) {
+                continue; // hidden (or padding around a floor smaller than the view): left blank
             }
             const Tile tile = floor.tileAt(square);
             const WORD attributes = tile == Tile::Wall ? console::colour::grey : console::colour::darkGrey;

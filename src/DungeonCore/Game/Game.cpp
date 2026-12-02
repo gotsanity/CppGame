@@ -46,6 +46,8 @@ Game::Game(std::unique_ptr<RandomSource> random, ContentSet content)
     , generator_{std::make_unique<RoomsAndCorridorsGenerator>()}
     , runSeed_{drawRunSeed(*random_)}
     , floor_{1, 1}
+    , revealed_{1, 1}
+    , revealRadius_{content_.settings.revealRadius}
 {
     enterFloor(firstDepth);
     log_.add("You enter the dungeon.");
@@ -56,8 +58,10 @@ void Game::enterFloor(int depth)
     const std::uint64_t seed = floorSeedFor(runSeed_, depth);
     GeneratedFloor generated = generator_->generate(seed, depth, settings().floor);
     floor_ = std::move(generated.floor); // the previous floor is discarded: there is no way back up
+    revealed_ = RevealMap{floor_.width(), floor_.height()}; // a new floor starts fully hidden
     player_ = generated.start;
     depth_ = depth;
+    revealAroundPlayer();
 }
 
 void Game::submit(const Command& command)
@@ -85,11 +89,41 @@ void Game::advanceOneTick()
     }
 }
 
+void Game::setPlayerRevealRadius(int radius)
+{
+    assert(radius > 0);
+    revealRadius_ = radius;
+}
+
+void Game::revealAroundPlayer()
+{
+    const Region* region = floor_.regionAt(player_);
+    if (region != nullptr && region->kind == RegionKind::Room) {
+        // A room's tiles exclude its walls, so reveal every square touching the room as well.
+        for (const Position tile : region->tiles) {
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    revealed_.reveal({tile.x + dx, tile.y + dy});
+                }
+            }
+        }
+        return;
+    }
+    const int radius = revealRadius_;
+    for (int dy = -radius; dy <= radius; ++dy) {
+        for (int dx = -radius; dx <= radius; ++dx) {
+            if (dx * dx + dy * dy <= radius * radius) {
+                revealed_.reveal({player_.x + dx, player_.y + dy});
+            }
+        }
+    }
+}
+
 Snapshot Game::snapshot() const
 {
     PlayerStats stats = stats_;
     stats.depth = depth_;
-    return Snapshot{floor_, player_, tick_, stats, paused_};
+    return Snapshot{floor_, revealed_, player_, tick_, stats, paused_};
 }
 
 void Game::handle(const MoveCommand& command)
@@ -136,6 +170,7 @@ void Game::stepPlayer(Direction direction, bool reportBump)
         return;
     }
     player_ = target;
+    revealAroundPlayer();
 }
 
 } // namespace dungeon
