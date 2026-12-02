@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Game/PlayerStats.h"
 #include "World/Floor.h"
 #include "World/Position.h"
 
@@ -13,6 +14,7 @@ struct Snapshot {
     Floor floor;
     Position playerPosition;
     std::uint64_t tick = 0;
+    PlayerStats stats;
 };
 
 } // namespace dungeon

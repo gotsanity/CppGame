@@ -51,7 +51,7 @@ void Game::advanceTicks(int ticks)
 
 Snapshot Game::snapshot() const
 {
-    return Snapshot{floor_, player_, tick_};
+    return Snapshot{floor_, player_, tick_, stats_};
 }
 
 void Game::handle(const MoveCommand& command)

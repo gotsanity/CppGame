@@ -4,6 +4,7 @@
 #include "Console/ConsoleRenderer.h"
 #include "Console/ScreenBuffer.h"
 #include "Core/SeededRandom.h"
+#include "Display/ScreenLayout.h"
 #include "Game/Game.h"
 #include "Input/KeyboardInput.h"
 #include "View/GameView.h"
@@ -17,8 +18,8 @@
 
 namespace {
 
-constexpr int screenWidth = 120;
-constexpr int screenHeight = 40;
+constexpr int screenWidth = dungeon::layout::screen.width;
+constexpr int screenHeight = dungeon::layout::screen.height;
 constexpr int ticksPerSecond = 20;
 constexpr std::chrono::nanoseconds tickLength = std::chrono::seconds{1} / ticksPerSecond;
 // If the loop falls this far behind (e.g. the window was dragged), resync instead of catching up.

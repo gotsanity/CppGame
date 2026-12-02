@@ -3,6 +3,7 @@
 #include "Core/RandomSource.h"
 #include "Game/Command.h"
 #include "Game/MessageLog.h"
+#include "Game/PlayerStats.h"
 #include "Game/Snapshot.h"
 #include "World/Floor.h"
 #include "World/Position.h"
@@ -36,6 +37,7 @@ private:
     Position player_;
     std::uint64_t tick_ = 0;
     MessageLog log_;
+    PlayerStats stats_ = placeholderPlayerStats();
 };
 
 } // namespace dungeon
