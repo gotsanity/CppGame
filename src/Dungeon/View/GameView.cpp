@@ -197,6 +197,9 @@ int drawInitiative(console::ScreenBuffer& frame, const CombatView& combat, int r
             + (combat.actionAvailable ? "yes" : "no") + "  Bonus " + (combat.bonusActionAvailable ? "yes" : "no");
         textIn(frame, area, row++, turn, console::colour::white);
     }
+    if (combat.hidden) {
+        textIn(frame, area, row++, "Hidden: next attack has adv.", console::colour::yellow);
+    }
     return row;
 }
 
@@ -318,7 +321,7 @@ void drawStats(console::ScreenBuffer& frame, const Snapshot& snapshot, const Abi
         }
         textIn(frame, area, area.height - 4, "WASD: step / bump to attack", label);
         textIn(frame, area, area.height - 3, "F: attack B: off hand Spc: end", label);
-        textIn(frame, area, area.height - 2, "G: pick up  I: inventory", label);
+        textIn(frame, area, area.height - 2, "G: get I: inv K: hide J: dash", label);
         textIn(frame, area, area.height - 1, "P: pause  Esc: quit", label);
     }
     else {

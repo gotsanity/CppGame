@@ -18,6 +18,13 @@
     },
     {
       "id": "rogue", "name": "Rogue", "hitDie": 8, "savingThrows": ["dex", "int"],
+      "skills": ["stealth", "acrobatics", "perception", "sleight_of_hand"],
+      "expertise": ["stealth", "perception"],
+      "features": [
+        { "level": 1, "id": "expertise", "name": "Expertise" },
+        { "level": 1, "id": "sneak_attack", "name": "Sneak Attack" },
+        { "level": 2, "id": "cunning_action", "name": "Cunning Action" }
+      ],
       "startingGear": {
         "equip": ["rapier", "leather-armour"],
         "items": [

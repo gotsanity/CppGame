@@ -163,6 +163,12 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Rogue (Game/GameRogue.cpp).
+    void handle(const CunningActionCommand& command);
+    // Cunning Action: Hide (Combat/Hide.h).
+    void hide();
+    // At the end of the player's turn: a hide from an earlier round wears off.
+    void endHiddenAtEndOfTurn();
     // Targeting (Combat/Targeting.h): the orchestration is in GameTargeting.cpp.
     void handle(const TargetAttackCommand& command);
     void handle(const NextTargetCommand& command);
@@ -234,6 +240,9 @@ private:
     // Has this monster had a turn in the current fight yet? (False outside a fight.)
     bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Does the player's next attack on `target` have advantage (before any disadvantage cancels
+    // it)? Yes against a monster that hasn't noticed them or is surprised, or while hidden.
+    bool hasAdvantageAgainst(const Monster& target) const;
     // Ends combat if no aware monster is left. Returns true if it did.
     bool endCombatIfNoHostiles();
     int armourClassOf(const Monster& monster) const;
@@ -297,6 +306,8 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
+    bool sneakAttackUsedThisTurn_ = false; // Sneak Attack is once per turn
+    std::optional<int> hiddenSinceRound_;   // Combat: hidden (Cunning Action) since this round
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;

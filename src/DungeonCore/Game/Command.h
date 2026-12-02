@@ -106,6 +106,20 @@ struct ImproveAbilitiesCommand {
     std::optional<Ability> second;
 };
 
+// The Rogue's Cunning Action (from level 2): one of these as a bonus action, in combat on your turn.
+// 5e's third option, Disengage, is left out: there are no opportunity attacks to escape.
+enum class CunningAction {
+    Dash, // a second helping of movement (your speed again) this turn
+    // Slip out of the enemies' notice: automatic where no enemy in the fight can see you, else a
+    // Stealth check against the best passive Perception among those that can. While hidden, your
+    // next attack has advantage (and so can Sneak Attack); attacking ends it, and so does the end
+    // of your next turn.
+    Hide,
+};
+struct CunningActionCommand {
+    CunningAction action = CunningAction::Dash;
+};
+
 // Merchant mode: buy one of offer `offer` (an index into Snapshot::shop->offers) for its price.
 struct BuyCommand {
     int offer = 0;
@@ -188,6 +202,7 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
+    CunningActionCommand,
     ShortRestCommand,
     TargetAttackCommand,
     NextTargetCommand,

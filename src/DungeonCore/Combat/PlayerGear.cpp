@@ -111,6 +111,7 @@ PlayerWeaponAttack playerWeaponAttack(
         if (stats.versatile && hand == Hand::Main && !character.equipment.in(EquipmentSlot::OffHand)) {
             damage = *stats.versatile;
         }
+        attack.finesse = stats.finesse;
         if (stats.reach) {
             attack.reach = 2;
         }

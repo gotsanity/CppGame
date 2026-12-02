@@ -2,6 +2,7 @@
 
 #include "Core/Abilities.h"
 #include "Core/Dice.h"
+#include "Core/Skills.h"
 #include "Entities/ClassFeature.h"
 #include "Entities/LimitedResource.h"
 #include "Entities/RacialTrait.h"
@@ -60,6 +61,11 @@ struct PlayerCharacter {
     std::vector<int> pendingAbilityImprovements;
     // Class features gained so far, in the order gained.
     std::vector<ClassFeature> features;
+    // Skills (Core/Skills.h): the proficient ones, and those with Expertise (a subset of them,
+    // whose proficiency bonus counts twice). From the class data; Expertise may be chosen at
+    // creation (CharacterChoice::expertise).
+    std::vector<Skill> skillProficiencies;
+    std::vector<Skill> expertise;
     // Limited-use resources (Second Wind, spell slots, ...): features grant and spend them; rests
     // recharge them (Entities/Rest.h).
     ResourcePool resources;
@@ -68,6 +74,16 @@ struct PlayerCharacter {
     bool hasFeature(std::string_view id) const
     {
         return std::any_of(features.begin(), features.end(), [&](const ClassFeature& f) { return f.id == id; });
+    }
+    // A skill check's modifier: the skill's ability modifier, + the proficiency bonus if
+    // proficient, twice that with Expertise.
+    int skillModifier(Skill skill) const
+    {
+        const auto has = [skill](const std::vector<Skill>& skills) {
+            return std::find(skills.begin(), skills.end(), skill) != skills.end();
+        };
+        const int proficiency = has(expertise) ? 2 * proficiencyBonus : has(skillProficiencies) ? proficiencyBonus : 0;
+        return abilityModifier(abilities, skillInfo(skill).ability) + proficiency;
     }
 };
 

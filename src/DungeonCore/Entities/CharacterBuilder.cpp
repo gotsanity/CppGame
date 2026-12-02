@@ -64,6 +64,8 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     character.small = race.small;
     character.trait = race.trait;
     character.savingThrowProficiencies = characterClass.savingThrows;
+    character.skillProficiencies = characterClass.skillProficiencies;
+    character.expertise = characterClass.expertise;
     return character;
 }
 

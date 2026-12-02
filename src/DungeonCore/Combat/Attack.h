@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Core/D20Roll.h"
 #include "Core/Dice.h"
 #include "Core/RandomSource.h"
 #include "Data/MonsterDefinition.h"
@@ -16,6 +17,7 @@ struct AttackProfile {
     int attackBonus = 0;
     DiceExpression damage;
     bool disadvantage = false; // roll two d20s and use the lower
+    bool advantage = false;    // roll two d20s and use the higher (cancels out with disadvantage)
     // Halfling Lucky: a natural 1 is rerolled once and the new roll used.
     bool rerollNaturalOnes = false;
     // Great Weapon Fighting: a damage die that comes up this or lower is rerolled once and the
@@ -34,8 +36,9 @@ AttackProfile attackProfile(const MonsterAttack& attack);
 // and is never below 0.
 struct AttackResult {
     bool rerolledNaturalOne = false; // a d20 was a 1 and was rerolled (Lucky)
-    int natural = 0; // the d20 that counts (the lower one, with disadvantage)
-    std::optional<int> otherNatural; // with disadvantage: the d20 that didn't count
+    int natural = 0; // the d20 that counts (the higher with advantage, the lower with disadvantage)
+    std::optional<int> otherNatural; // with advantage or disadvantage: the d20 that didn't count
+    bool advantage = false;          // otherNatural was dropped for advantage (else disadvantage)
     int attackBonus = 0;
     int total = 0;
     int targetArmourClass = 0;
