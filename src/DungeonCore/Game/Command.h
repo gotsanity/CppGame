@@ -151,6 +151,22 @@ struct ShortRestCommand {
     std::optional<int> hitDice;
 };
 
+// Fighter: adopt Fighting Style `styleId` (Entities/FightingStyle.h: "archery", "defense",
+// "dueling", "great_weapon"). A one-time choice for characters with the Fighting Style feature
+// (PlayerStats::choosingFightingStyle); refused with a log line otherwise. Free, at any time.
+struct ChooseFightingStyleCommand {
+    std::string styleId;
+};
+
+// Fighter: Second Wind heals 1d10 + fighter level (1 use per short rest). In combat it takes your
+// bonus action, on your turn; exploring, it is free. Refused with a log line without the feature,
+// with no use left, or at full health.
+struct SecondWindCommand {};
+
+// Fighter: Action Surge gives one extra action this turn (1 use per short rest, 2 from level 17;
+// at most once a turn). Combat, on your turn only.
+struct ActionSurgeCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -177,6 +193,9 @@ using Command = std::variant<
     NextTargetCommand,
     PreviousTargetCommand,
     ConfirmTargetCommand,
-    CancelTargetingCommand>;
+    CancelTargetingCommand,
+    ChooseFightingStyleCommand,
+    SecondWindCommand,
+    ActionSurgeCommand>;
 
 } // namespace dungeon

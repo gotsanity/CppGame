@@ -1,5 +1,7 @@
 #include "Entities/CharacterBuilder.h"
 
+#include "Entities/FighterFeatures.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
@@ -47,6 +49,7 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     }
     character.raceName = race.name;
     character.level = startingLevel;
+    grantFighterResources(character);
     character.abilities = applyRacialBonuses(rolled, race);
     character.proficiencyBonus = proficiencyBonusForLevel(startingLevel);
     character.hitDie = characterClass.hitDie;

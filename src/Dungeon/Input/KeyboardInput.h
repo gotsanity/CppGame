@@ -100,6 +100,8 @@ private:
     Key drop_{'X'};
     Key offHand_{'R'};
     Key bonusAttack_{'B'};
+    Key secondWind_{'H'};  // Fighter: Second Wind
+    Key actionSurge_{'Q'}; // Fighter: Action Surge
     std::array<Key, 7> unequip_{{{'1'}, {'2'}, {'3'}, {'4'}, {'5'}, {'6'}, {'7'}}};
     bool inventoryOpen_ = false;
     bool shopOpen_ = false;

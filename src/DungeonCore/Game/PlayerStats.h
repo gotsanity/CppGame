@@ -47,6 +47,9 @@ struct PlayerStats {
     // whether this floor's short rest is still to be taken.
     std::vector<LimitedResource> resources;
     bool shortRestAvailable = true;
+    // Fighter: the chosen Fighting Style's name ("" if none), and whether one is still to choose.
+    std::string fightingStyle;
+    bool choosingFightingStyle = false;
 };
 
 // A level-1 adventurer on floor 1 with every equipment slot empty.
