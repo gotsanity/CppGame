@@ -33,6 +33,8 @@ struct MonsterTurnSituation {
     // square is never treated as blocked.
     std::function<bool(Position)> isOccupied;
     MonsterAiSettings tuning;
+    // Turned (Turn Undead): it runs from the player and never attacks, even when cornered.
+    bool turned = false;
 };
 
 // What it does: walk `steps` (adjacent squares, in order, at most `movement` of them), then make
@@ -52,6 +54,7 @@ struct MonsterTurnPlan {
 //               square farther from the player than the nearest ally.
 //   Cowardly (any archetype): below `fleeBelowPercent` of its HP it runs from the player.
 // Any archetype that ends up next to the player (cornered) attacks in melee.
+//   Turned (any archetype, Turn Undead): it runs as a fleeing monster does, but never attacks.
 MonsterTurnPlan planMonsterTurn(const MonsterTurnSituation& situation);
 
 // True if a cowardly monster at `hitPoints` of `maxHitPoints` should flee.

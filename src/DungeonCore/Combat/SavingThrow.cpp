@@ -1,13 +1,16 @@
 #include "Combat/SavingThrow.h"
 
-#include "Core/Dice.h"
-
 namespace dungeon {
 
-SavingThrowResult rollSavingThrow(int modifier, int difficultyClass, RandomSource& random)
+SavingThrowResult rollSavingThrow(int modifier, int difficultyClass, RandomSource& random, RollEdge edge,
+    bool rerollNaturalOnes)
 {
+    const D20Roll d20 = rollD20Test(random, edge, rerollNaturalOnes);
     SavingThrowResult result;
-    result.natural = rollD20(random);
+    result.natural = d20.natural;
+    result.otherNatural = d20.otherNatural;
+    result.advantage = d20.advantage;
+    result.rerolledNaturalOne = d20.rerolledNaturalOne;
     result.modifier = modifier;
     result.total = result.natural + modifier;
     result.difficultyClass = difficultyClass;
@@ -19,9 +22,13 @@ std::string describeSavingThrow(std::string_view opening, const SavingThrowResul
 {
     const std::string modifier = result.modifier < 0 ? " - " + std::to_string(-result.modifier)
                                                      : " + " + std::to_string(result.modifier);
-    return std::string{opening} + ": " + std::to_string(result.natural) + modifier + " = "
-        + std::to_string(result.total) + " vs DC " + std::to_string(result.difficultyClass)
-        + (result.success ? ", success." : ", failure.");
+    std::string line = std::string{opening} + ": " + std::to_string(result.natural) + modifier + " = "
+        + std::to_string(result.total) + " vs DC " + std::to_string(result.difficultyClass);
+    if (result.otherNatural) {
+        line += (result.advantage ? ", advantage (" : ", disadvantage (") + std::to_string(*result.otherNatural)
+            + " dropped)";
+    }
+    return line + (result.success ? ", success." : ", failure.");
 }
 
 } // namespace dungeon

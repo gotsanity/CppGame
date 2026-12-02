@@ -74,6 +74,11 @@ struct MonsterDefinition {
     // Optional: an attack-roll spell. Monster spells are plain data attacks (the player's spell
     // system is separate).
     std::optional<MonsterAttack> spell;
+    // Optional ("type"): the 5e creature type, e.g. "undead", "beast", "humanoid"; empty when not
+    // given. Turn Undead affects only undead.
+    std::string creatureType;
+
+    bool isUndead() const { return creatureType == "undead"; }
 };
 
 } // namespace dungeon

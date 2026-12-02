@@ -1,5 +1,7 @@
 #include "Entities/Levelling.h"
 
+#include "Entities/FighterFeatures.h"
+
 #include "Entities/CharacterBuilder.h"
 
 #include <algorithm>
@@ -108,6 +110,7 @@ LevelUpGains gainLevel(PlayerCharacter& character, const LevellingTable& table, 
         }
     }
     gains.spellSlots = updateClassResources(character, settings.pastTable.extraSpellSlotEveryLevels);
+    grantFighterResources(character); // new features' uses, and uses that grow with level
     return gains;
 }
 

@@ -3,6 +3,7 @@
 #include "Combat/Encounter.h"
 #include "Combat/MonsterAi.h"
 #include "Combat/PlayerGear.h"
+#include "Combat/SavingThrow.h"
 #include "Combat/Targeting.h"
 #include "Combat/TurnBudget.h"
 #include "Core/RandomSource.h"
@@ -123,6 +124,11 @@ private:
     // Levelling (Game/GameLevelling.cpp).
     void handle(const ImproveAbilitiesCommand& command);
     void fillLevellingStats(PlayerStats& stats) const;
+    // Fighter features (Game/GameFighter.cpp).
+    void handle(const ChooseFightingStyleCommand& command);
+    void handle(const SecondWindCommand& command);
+    void handle(const ActionSurgeCommand& command);
+    void fillFighterStats(PlayerStats& stats) const;
     void handle(const MoveCommand& command);
     void handle(const StopMovingCommand& command);
     void handle(const PauseCommand& command);
@@ -158,6 +164,12 @@ private:
     void handle(const BuyCommand& command);
     void handle(const SellCommand& command);
     void handle(const LeaveMerchantCommand& command);
+    // Rogue (Game/GameRogue.cpp).
+    void handle(const CunningActionCommand& command);
+    // Cunning Action: Hide (Combat/Hide.h).
+    void hide();
+    // At the end of the player's turn: a hide from an earlier round wears off.
+    void endHiddenAtEndOfTurn();
     // Targeting (Combat/Targeting.h): the orchestration is in GameTargeting.cpp.
     void handle(const TargetAttackCommand& command);
     void handle(const NextTargetCommand& command);
@@ -174,6 +186,25 @@ private:
     std::vector<int> validTargetsFor(const TargetingRequest& request) const;
     void selectTarget(std::size_t index); // while targeting: select candidates[index] and log it
     void resolveTargetAction(const WeaponAttackAction& action, Monster& target);
+    // Spells and Channel Divinity (Magic/Spellcasting.h): the orchestration is in GameSpells.cpp.
+    void handle(const CastSpellCommand& command);
+    void handle(const TurnUndeadCommand& command);
+    void resolveTargetAction(const CastSpellAction& action, Monster& target);
+    // Pays for spell `spell` (slot, action) and resolves it on `target` (nullptr: a self spell).
+    void castSpell(std::size_t spell, Monster* target);
+    // Why spell `spell` can't be cast now (unknown, no slot, action used), or nullopt.
+    std::optional<std::string> castingRefusal(std::size_t spell) const;
+    // The undead within Turn Undead's reach (30 ft, line of sight), by id.
+    std::vector<int> undeadInTurningRange() const;
+    void turnUndead();
+    // A spell's damage to a monster: wakes it (it joins the fight) and breaks turning. Returns
+    // true if it is down to 0 HP; the caller kills it (killMonster) once the whole spell is done.
+    bool damageMonsterWithSpell(Monster& target, int damage);
+    // Damage to the player from its own spell (resistances apply); it may die of it.
+    void damagePlayer(int damage, std::optional<DamageType> type, const std::string& source);
+    // The player's saving throw with `ability` (proficiency if the class has it; Lucky applies).
+    SavingThrowResult playerSavingThrow(Ability ability, int difficultyClass);
+    std::optional<SpellcastingView> spellcastingView() const;
     std::optional<TargetingView> targetingView() const;
     // Rests (Entities/Rest.h): the orchestration is in GameRest.cpp.
     void handle(const ShortRestCommand& command);
@@ -210,6 +241,16 @@ private:
     // The player's weapon attack on `target` with the weapon in `hand`, paid from the action
     // (main hand) or the bonus action (off hand); a ranged weapon uses up one ammo. Kills and
     // ends combat as needed.
+    // One attack roll of `attack` against `target`, logged, with its damage, death, XP and loot.
+    void strike(Monster& target, const PlayerWeaponAttack& attack, Hand hand);
+    // A monster at 0 HP dies: XP, loot, it leaves the fight (which may end).
+    void killMonster(Monster& target);
+    // A turned monster that takes `damage` > 0 stops being turned.
+    void breakTurning(Monster& target, int damage);
+    // Whether `monster` is in reach of the weapon in `hand` (and in sight, past one square).
+    bool inReach(const Monster& monster, Hand hand) const;
+    // The nearest monster in reach (lowest id on a tie), only those in the fight if `inFightOnly`.
+    Monster* nearestInReach(Hand hand, bool inFightOnly);
     void playerAttack(Monster& target, Hand hand = Hand::Main);
     // The monster an attack with `hand` goes at: `id` if given, else the nearest in reach
     // (lowest id on a tie). nullptr, with a log line, when there is none.
@@ -223,6 +264,9 @@ private:
     // Has this monster had a turn in the current fight yet? (False outside a fight.)
     bool hasActedThisFight(int monsterId) const;
     void monsterAttack(const Monster& attacker, MonsterAttackKind kind);
+    // Does the player's next attack on `target` have advantage (before any disadvantage cancels
+    // it)? Yes against a monster that hasn't noticed them or is surprised, or while hidden.
+    bool hasAdvantageAgainst(const Monster& target) const;
     // Ends combat if no aware monster is left. Returns true if it did.
     bool endCombatIfNoHostiles();
     int armourClassOf(const Monster& monster) const;
@@ -286,6 +330,8 @@ private:
     PlayerCharacter character_ = placeholderCharacter();
     std::optional<Encounter> encounter_; // the fight, in Combat mode only
     bool attackedThisTurn_ = false;      // the player took the Attack action this turn (two-weapon fighting)
+    bool sneakAttackUsedThisTurn_ = false; // Sneak Attack is once per turn
+    std::optional<int> hiddenSinceRound_;   // Combat: hidden (Cunning Action) since this round
     std::string killer_;                 // Dead mode: who killed the player
     std::optional<CreationView> creation_; // CharacterCreation mode only
     Inventory inventory_;

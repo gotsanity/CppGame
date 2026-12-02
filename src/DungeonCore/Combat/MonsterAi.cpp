@@ -37,7 +37,11 @@ public:
 
     MonsterTurnPlan plan()
     {
-        if (shouldFlee(s_.definition, s_.hitPoints, s_.maxHitPoints, s_.tuning)) {
+        if (s_.turned) {
+            flee();
+            plan_.attack.reset(); // turned: it can't take actions against you, cornered or not
+        }
+        else if (shouldFlee(s_.definition, s_.hitPoints, s_.maxHitPoints, s_.tuning)) {
             flee();
         }
         else {

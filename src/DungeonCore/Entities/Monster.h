@@ -20,6 +20,9 @@ struct Monster {
     bool aware = false;
     // Caught by the player's surprise attack: it loses its next (first) turn in the fight.
     bool surprised = false;
+    // Turned by Turn Undead: it flees and won't attack for this many more of its turns (5e: one
+    // minute, 10 rounds), or until it takes damage. 0: not turned.
+    int turnedRounds = 0;
     // Exploration only: ticks left until its next wander step (its own timer).
     int ticksUntilWander = 0;
 };

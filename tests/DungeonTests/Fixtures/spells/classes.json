@@ -1,0 +1,19 @@
+{
+  "classes": [
+    {
+      "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],
+      "startingGear": {},
+      "features": [ { "level": 1, "id": "channel_divinity", "name": "Channel Divinity: Turn Undead" } ],
+      "spellcasting": { "ability": "wis", "slots": "full", "spellList": "class" }
+    },
+    {
+      "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": ["int", "wis"],
+      "startingGear": {},
+      "spellcasting": { "ability": "int", "slots": "full", "spellList": "known" }
+    },
+    {
+      "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],
+      "startingGear": {}
+    }
+  ]
+}

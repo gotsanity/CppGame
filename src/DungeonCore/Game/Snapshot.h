@@ -80,6 +80,8 @@ struct CombatView {
     int movementLeft = 0; // squares
     bool actionAvailable = false;
     bool bonusActionAvailable = false;
+    // The player is hidden (Cunning Action: Hide): their next attack has advantage.
+    bool hidden = false;
 };
 
 // Targeting in progress (Combat/Targeting.h): who can be targeted and who is.
@@ -93,6 +95,28 @@ struct TargetingView {
     // and who stands there: MonsterView ids, plus playerCombatant (0) when you are caught in it.
     std::vector<Position> area;
     std::vector<int> affected;
+};
+
+// One spell the player can cast now (Magic/Spellcasting.h castableSpells).
+struct SpellView {
+    std::string id; // what CastSpellCommand takes
+    std::string name;
+    int level = 0;            // 0: a cantrip
+    bool bonusAction = false; // casting it costs the bonus action instead of the action
+    bool area = false;        // a 3x3 area: it can catch you too
+    bool self = false;        // cast on yourself (healing): no target
+    int rangeSquares = 0;
+    bool slotAvailable = true; // a cantrip, or a slot of its level or higher is left
+    std::string description;
+};
+
+// The player's spellcasting, for casters.
+struct SpellcastingView {
+    std::string ability; // "WIS", "INT"
+    int saveDc = 0;
+    int attackBonus = 0;
+    std::vector<SpellView> spells; // in data order
+    bool turnUndead = false;       // has Channel Divinity (Turn Undead): TurnUndeadCommand
 };
 
 // A read-only copy of everything the executable may draw. Built by Game::snapshot().
@@ -128,6 +152,8 @@ struct Snapshot {
     std::optional<RunRecord> finishedRun;
     // Set only while choosing a target (Tab / Shift+Tab, Enter, Esc in the executable).
     std::optional<TargetingView> targeting;
+    // Casters only: the casting menu (spell save DC, attack bonus and the spells castable now).
+    std::optional<SpellcastingView> spellcasting;
 };
 
 } // namespace dungeon

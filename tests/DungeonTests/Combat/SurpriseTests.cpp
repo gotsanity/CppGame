@@ -268,7 +268,8 @@ TEST(Surprise, AnUnawareMonsterAttackedMidFightJoinsItSurprised)
     startCombatWithPlayerFirst(fight);
     const int orcId = findMonster(fight.game.snapshot(), "orc")->id;
 
-    fight.dice.forceD20(2);  // your attack on the orc misses
+    fight.dice.forceD20(2);  // your attack on the orc (with advantage: it hasn't noticed you) misses
+    fight.dice.forceD20(2);
     fight.dice.forceD20(10); // the orc's initiative: after you, before the goblin
     fight.game.submit(AttackCommand{orcId});
     EXPECT_THAT(fight.game.messages(), Contains("You catch the orc by surprise!"));

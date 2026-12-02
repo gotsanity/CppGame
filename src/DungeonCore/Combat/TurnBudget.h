@@ -12,13 +12,13 @@ public:
     {
         TurnBudget budget;
         budget.movement_ = speedFeet / feetPerSquare;
-        budget.action_ = true;
+        budget.actions_ = 1;
         budget.bonusAction_ = true;
         return budget;
     }
 
     int movementLeft() const { return movement_; }
-    bool hasAction() const { return action_; }
+    bool hasAction() const { return actions_ > 0; }
     bool hasBonusAction() const { return bonusAction_; }
 
     bool spendMovement(int squares = 1)
@@ -29,7 +29,27 @@ public:
         movement_ -= squares;
         return true;
     }
-    bool spendAction() { return spend(action_); }
+    // More movement this turn (Dash).
+    void addMovement(int squares) { movement_ += squares; }
+    bool spendAction()
+    {
+        if (actions_ == 0) {
+            return false;
+        }
+        --actions_;
+        return true;
+    }
+    // One more action this turn (Action Surge). At most once per turn: false, and nothing gained,
+    // if this turn already had one.
+    bool grantExtraAction()
+    {
+        if (extraActionGranted_) {
+            return false;
+        }
+        extraActionGranted_ = true;
+        ++actions_;
+        return true;
+    }
     bool spendBonusAction() { return spend(bonusAction_); }
 
     static constexpr int feetPerSquare = 5;
@@ -43,7 +63,8 @@ private:
     }
 
     int movement_ = 0;
-    bool action_ = false;
+    int actions_ = 0;
+    bool extraActionGranted_ = false;
     bool bonusAction_ = false;
 };
 

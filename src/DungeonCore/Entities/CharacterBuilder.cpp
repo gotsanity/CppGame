@@ -1,6 +1,7 @@
 #include "Entities/CharacterBuilder.h"
 
 #include "Magic/Spellcasting.h"
+#include "Entities/FighterFeatures.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -49,6 +50,7 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     }
     character.raceName = race.name;
     character.level = startingLevel;
+    grantFighterResources(character);
     character.abilities = applyRacialBonuses(rolled, race);
     character.proficiencyBonus = proficiencyBonusForLevel(startingLevel);
     character.hitDie = characterClass.hitDie;
@@ -65,6 +67,8 @@ PlayerCharacter buildCharacter(const AbilityScores& rolled, const ClassDefinitio
     character.savingThrowProficiencies = characterClass.savingThrows;
     character.spellcasting = characterClass.spellcasting;
     updateClassResources(character, 0); // level 1: spell slots, Channel Divinity (Magic/Spellcasting.h)
+    character.skillProficiencies = characterClass.skillProficiencies;
+    character.expertise = characterClass.expertise;
     return character;
 }
 

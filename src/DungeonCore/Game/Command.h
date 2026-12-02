@@ -106,6 +106,20 @@ struct ImproveAbilitiesCommand {
     std::optional<Ability> second;
 };
 
+// The Rogue's Cunning Action (from level 2): one of these as a bonus action, in combat on your turn.
+// 5e's third option, Disengage, is left out: there are no opportunity attacks to escape.
+enum class CunningAction {
+    Dash, // a second helping of movement (your speed again) this turn
+    // Slip out of the enemies' notice: automatic where no enemy in the fight can see you, else a
+    // Stealth check against the best passive Perception among those that can. While hidden, your
+    // next attack has advantage (and so can Sneak Attack); attacking ends it, and so does the end
+    // of your next turn.
+    Hide,
+};
+struct CunningActionCommand {
+    CunningAction action = CunningAction::Dash;
+};
+
 // Merchant mode: buy one of offer `offer` (an index into Snapshot::shop->offers) for its price.
 struct BuyCommand {
     int offer = 0;
@@ -151,6 +165,38 @@ struct ShortRestCommand {
     std::optional<int> hitDice;
 };
 
+// Fighter: adopt Fighting Style `styleId` (Entities/FightingStyle.h: "archery", "defense",
+// "dueling", "great_weapon"). A one-time choice for characters with the Fighting Style feature
+// (PlayerStats::choosingFightingStyle); refused with a log line otherwise. Free, at any time.
+struct ChooseFightingStyleCommand {
+    std::string styleId;
+};
+
+// Fighter: Second Wind heals 1d10 + fighter level (1 use per short rest). In combat it takes your
+// bonus action, on your turn; exploring, it is free. Refused with a log line without the feature,
+// with no use left, or at full health.
+struct SecondWindCommand {};
+
+// Fighter: Action Surge gives one extra action this turn (1 use per short rest, 2 from level 17;
+// at most once a turn). Combat, on your turn only.
+struct ActionSurgeCommand {};
+
+// Cast spell `spellId` (Snapshot::spellcasting->spells[i].id). Exploring or on your turn in
+// combat (costing the action, or the bonus action for a bonus-action spell); a levelled spell
+// spends the lowest slot of its level or higher, a cantrip nothing. A spell at a creature opens
+// targeting (an area spell always does, to show what it will catch); exploring, it starts combat
+// (Combat/Targeting.h). Healing spells go on yourself at once. Refused, with a log line, for a
+// spell you can't cast, with no slot left, or with the action already used.
+struct CastSpellCommand {
+    std::string spellId;
+};
+
+// Channel Divinity: Turn Undead (Cleric). Every undead monster within 30 ft (6 squares) in line
+// of sight makes a WIS save against your spell save DC; on a failure it is turned: it flees and
+// won't attack for 10 rounds or until it takes damage. Costs one Channel Divinity use and your
+// action; exploring, it starts combat. Refused, spending nothing, without undead in range.
+struct TurnUndeadCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -172,11 +218,17 @@ using Command = std::variant<
     BuyCommand,
     SellCommand,
     LeaveMerchantCommand,
+    CunningActionCommand,
     ShortRestCommand,
     TargetAttackCommand,
     NextTargetCommand,
     PreviousTargetCommand,
     ConfirmTargetCommand,
-    CancelTargetingCommand>;
+    CancelTargetingCommand,
+    ChooseFightingStyleCommand,
+    SecondWindCommand,
+    ActionSurgeCommand,
+    CastSpellCommand,
+    TurnUndeadCommand>;
 
 } // namespace dungeon

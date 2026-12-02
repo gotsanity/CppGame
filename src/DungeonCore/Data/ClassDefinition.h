@@ -2,6 +2,7 @@
 
 #include "Core/Abilities.h"
 #include "Data/SpellDefinition.h"
+#include "Core/Skills.h"
 #include "Entities/ClassFeature.h"
 
 #include <cstddef>
@@ -38,6 +39,11 @@ struct ClassDefinition {
     std::vector<ClassFeature> features;
     // Optional (classes.json "spellcasting"): casters only (Data/SpellDefinition.h).
     std::optional<ClassSpellcasting> spellcasting;
+    // Optional (classes.json "skills", "expertise"): the skills the class is proficient in, and
+    // which of them get Expertise by default (a character may choose others at creation, as many
+    // as listed here).
+    std::vector<Skill> skillProficiencies;
+    std::vector<Skill> expertise;
 };
 
 } // namespace dungeon
