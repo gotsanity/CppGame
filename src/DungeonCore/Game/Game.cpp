@@ -89,6 +89,7 @@ void Game::enterFloor(int depth)
     depth_ = depth;
     floorItems_.clear(); // items left on the floor go with it
     revealAroundPlayer();
+    placeMerchantOnFloor(seed, generated.start, generated.downStair);
     placeMonstersOnFloor(seed);
 }
 
@@ -106,6 +107,10 @@ void Game::placeMonstersOnFloor(std::uint64_t floorSeed)
     const std::vector<Position> squares =
         chooseMonsterSquares(floor_, player_, settings().monstersPerFloor, placementSafeDistance, placement);
     for (const Position square : squares) {
+        const Region* region = floor_.regionAt(square);
+        if (merchant_ && region != nullptr && merchant_->region == region->id) {
+            continue; // the merchant's shop is a safe room
+        }
         const auto pick = static_cast<std::size_t>(placement.uniformInt(0, static_cast<int>(eligible.size()) - 1));
         spawnMonster(eligible[pick], square, placement);
     }
@@ -149,7 +154,7 @@ int Game::rollWanderTicks(const Monster& monster, RandomSource& random) const
 
 bool Game::isOccupied(Position position) const
 {
-    return position == player_
+    return position == player_ || isMerchantAt(position)
         || std::any_of(monsters_.begin(), monsters_.end(),
                [&](const Monster& monster) { return monster.position == position; });
 }
@@ -278,12 +283,14 @@ Snapshot Game::snapshot() const
             MonsterView{monster.id, definition.name, definition.glyph, monster.position, monster.hitPoints, monster.aware});
     }
     return Snapshot{floor_, revealed_, player_, tick_, stats, paused_, mode_, std::move(monsters), combatView(),
-        killer_, creation_, floorItemViews(), inventoryView()};
+        killer_, creation_, floorItemViews(), inventoryView(),
+        merchant_ && revealed_.isRevealed(merchant_->position) ? std::optional{merchant_->position} : std::nullopt,
+        shopView()};
 }
 
 void Game::handle(const MoveCommand& command)
 {
-    if (paused_ || mode_ == GameMode::Dead) {
+    if (paused_ || mode_ == GameMode::Dead || mode_ == GameMode::Merchant) {
         return;
     }
     if (mode_ == GameMode::Combat) {
@@ -334,6 +341,10 @@ void Game::stepPlayer(Direction direction, bool reportBump)
     }
     if (Monster* monster = monsterAt(target)) {
         attackFromExploration(*monster); // walking into a monster attacks it, as the attack command does
+        return;
+    }
+    if (isMerchantAt(target)) {
+        openShop(); // walking into the merchant starts trading
         return;
     }
     player_ = target;

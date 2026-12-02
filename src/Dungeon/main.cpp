@@ -163,6 +163,36 @@ void handleAbilityPromptKey(int key, dungeon::view::AbilityPrompt& prompt, dunge
     prompt = {false, -1};
 }
 
+// The number of lines on the shop screen's current list.
+int shopLines(const dungeon::Snapshot& snapshot, const dungeon::view::ShopScreen& screen)
+{
+    if (!snapshot.shop) {
+        return 0;
+    }
+    return static_cast<int>(screen.selling ? snapshot.inventory.size() : snapshot.shop->offers.size());
+}
+
+// The shop screen's keys: move the cursor, switch lists, buy or sell the line under it, or leave.
+void handleShopKey(dungeon::input::ShopKey key, dungeon::view::ShopScreen& screen, dungeon::Game& game)
+{
+    using dungeon::input::ShopKey;
+    switch (key) {
+    case ShopKey::Up: --screen.cursor; break;
+    case ShopKey::Down: ++screen.cursor; break;
+    case ShopKey::SwitchList: screen = {!screen.selling, 0}; break;
+    case ShopKey::Confirm:
+        if (screen.selling) {
+            game.submit(dungeon::SellCommand{screen.cursor});
+        }
+        else {
+            game.submit(dungeon::BuyCommand{screen.cursor});
+        }
+        break;
+    case ShopKey::Leave: game.submit(dungeon::LeaveMerchantCommand{}); break;
+    }
+    screen.clampTo(shopLines(game.snapshot(), screen));
+}
+
 void run()
 {
     using clock = std::chrono::steady_clock;
@@ -185,6 +215,7 @@ void run()
 
     dungeon::view::InventoryScreen inventory;
     dungeon::view::AbilityPrompt abilityPrompt;
+    dungeon::view::ShopScreen shop;
 
     auto nextTick = clock::now();
     while (!quit) {
@@ -225,6 +256,9 @@ void run()
             for (const dungeon::input::InventoryKey key : input->inventoryKeys()) {
                 handleInventoryKey(key, inventory, *game);
             }
+            for (const dungeon::input::ShopKey key : input->shopKeys()) {
+                handleShopKey(key, shop, *game);
+            }
             input->setInventoryOpen(inventory.open);
             for (const int key : menuKeys) {
                 handleAbilityPromptKey(key, abilityPrompt, *game);
@@ -246,7 +280,15 @@ void run()
                 }
                 else {
                     inventory.clampTo(static_cast<int>(snapshot.inventory.size()));
-                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, abilityPrompt);
+                    const bool trading = snapshot.mode == dungeon::GameMode::Merchant;
+                    if (!trading) {
+                        shop = {}; // the next visit opens on the buy list
+                    }
+                    shop.clampTo(shopLines(snapshot, shop));
+                    if (input) {
+                        input->setShopOpen(trading);
+                    }
+                    dungeon::view::drawGame(frame, snapshot, game->messages(), inventory, shop, abilityPrompt);
                 }
             }
             renderer.present(frame);

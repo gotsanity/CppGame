@@ -28,6 +28,16 @@ enum class InventoryKey {
     Drop,
 };
 
+// While trading (setShopOpen), WASD don't move either: W/S pick a line, A/D switch between the
+// buy and sell lists, E buys or sells, Esc leaves the merchant.
+enum class ShopKey {
+    Up,
+    Down,
+    SwitchList,
+    Confirm,
+    Leave,
+};
+
 class KeyboardInput {
 public:
     using Clock = std::chrono::steady_clock;
@@ -39,6 +49,9 @@ public:
     // The inventory-screen keys pressed during the last poll.
     const std::vector<InventoryKey>& inventoryKeys() const { return inventoryKeys_; }
     void setInventoryOpen(bool open) { inventoryOpen_ = open; }
+    // The shop-screen keys pressed during the last poll.
+    const std::vector<ShopKey>& shopKeys() const { return shopKeys_; }
+    void setShopOpen(bool open) { shopOpen_ = open; }
 
     bool quitRequested() const { return quit_; }
 
@@ -54,6 +67,9 @@ private:
     // True on the poll the key goes down (updates its state).
     static bool wasPressed(Key& key);
     void pollInventoryScreen(std::vector<Command>& commands);
+    void pollShopScreen(std::vector<Command>& commands);
+    // A screen (inventory, shop) is taking over WASD: stop any held move first.
+    void suspendMovement(std::vector<Command>& commands);
 
     std::chrono::milliseconds chordWindow_;
     std::array<Key, 4> wasd_{{{'W'}, {'A'}, {'S'}, {'D'}}};
@@ -67,6 +83,8 @@ private:
     Key use_{'E'};
     Key drop_{'X'};
     bool inventoryOpen_ = false;
+    bool shopOpen_ = false;
+    std::vector<ShopKey> shopKeys_;
     bool movementSuspended_ = false; // the inventory screen took over WASD
     std::vector<InventoryKey> inventoryKeys_;
 

@@ -4,6 +4,7 @@
   "chordWindowMs": 60,
   "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
   "revealRadius": 3,
+  "merchant": { "everyFloors": 5, "sellRatio": 0.5 },
   "monsterAi": { "keepDistance": 4, "fleeBelowPercent": 25 },
   "monsterScaling": {
     "depthsPerChallengeRating": 2,

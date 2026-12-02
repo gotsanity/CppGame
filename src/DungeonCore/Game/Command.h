@@ -75,6 +75,20 @@ struct ImproveAbilitiesCommand {
     std::optional<Ability> second;
 };
 
+// Merchant mode: buy one of offer `offer` (an index into Snapshot::shop->offers) for its price.
+struct BuyCommand {
+    int offer = 0;
+};
+
+// Merchant mode: sell one of the item in inventory slot `slot` for its sell price
+// (Snapshot::shop->sellPrices[slot]).
+struct SellCommand {
+    int slot = 0;
+};
+
+// Merchant mode: stop trading and go back to exploring.
+struct LeaveMerchantCommand {};
+
 using Command = std::variant<
     MoveCommand,
     StopMovingCommand,
@@ -88,6 +102,9 @@ using Command = std::variant<
     PickUpCommand,
     UseItemCommand,
     DropItemCommand,
-    ImproveAbilitiesCommand>;
+    ImproveAbilitiesCommand,
+    BuyCommand,
+    SellCommand,
+    LeaveMerchantCommand>;
 
 } // namespace dungeon

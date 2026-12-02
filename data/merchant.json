@@ -1,0 +1,12 @@
+{
+  "stockSize": 5,
+  "wares": [
+    { "item": "potion-of-healing", "weight": 4, "quantity": 3 },
+    { "item": "dagger", "weight": 2 },
+    { "item": "shortsword", "weight": 2 },
+    { "item": "leather-armour", "weight": 2 },
+    { "item": "shield", "weight": 2 },
+    { "item": "longsword", "weight": 2, "minDepth": 10 },
+    { "item": "potion-of-greater-healing", "weight": 2, "quantity": 2, "minDepth": 10 }
+  ]
+}

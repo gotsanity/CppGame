@@ -40,6 +40,10 @@ AttackResult resolveAttack(const AttackProfile& attacker, int targetArmourClass,
 {
     AttackResult result;
     result.natural = rollD20(random);
+    if (result.natural == naturalMiss && attacker.rerollNaturalOnes) {
+        result.rerolledNaturalOne = true;
+        result.natural = rollD20(random);
+    }
     result.attackBonus = attacker.attackBonus;
     result.total = result.natural + attacker.attackBonus;
     result.targetArmourClass = targetArmourClass;

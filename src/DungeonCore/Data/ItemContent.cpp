@@ -124,4 +124,31 @@ LootTables parseLoot(
     return tables;
 }
 
+MerchantWares parseMerchantWares(const JsonFields& fields, const std::vector<ItemDefinition>& items)
+{
+    MerchantWares merchant;
+    merchant.stockSize = fields.requiredInt("stockSize");
+    if (merchant.stockSize < 0) {
+        fields.fail("stockSize", "must not be negative, got " + std::to_string(merchant.stockSize));
+    }
+    for (const JsonFields& wareFields : fields.requiredObjectArray("wares")) {
+        MerchantWare ware;
+        ware.item = itemIndex(wareFields, "item", items);
+        if (items[ware.item].value < 1) {
+            wareFields.fail("item", "\"" + items[ware.item].id + "\" has no value in items.json, so it has no price");
+        }
+        if (wareFields.has("weight")) {
+            ware.weight = wareFields.requiredPositiveInt("weight");
+        }
+        if (wareFields.has("quantity")) {
+            ware.quantity = wareFields.requiredPositiveInt("quantity");
+        }
+        if (wareFields.has("minDepth")) {
+            ware.minDepth = wareFields.requiredPositiveInt("minDepth");
+        }
+        merchant.wares.push_back(ware);
+    }
+    return merchant;
+}
+
 } // namespace dungeon

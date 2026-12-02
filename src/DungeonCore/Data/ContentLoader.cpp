@@ -28,6 +28,7 @@ constexpr const char* racesFile = "races.json";
 constexpr const char* itemsFile = "items.json";
 constexpr const char* lootFile = "loot.json";
 constexpr const char* levellingFile = "levelling.json";
+constexpr const char* merchantFile = "merchant.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -224,6 +225,21 @@ Settings parseSettings(const JsonFields& fields)
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));
     }
+
+    // Optional: "merchant": { "everyFloors"?: 5, "sellRatio"?: 0.5 }.
+    if (fields.has("merchant")) {
+        const JsonFields merchant = fields.requiredObject("merchant");
+        if (merchant.has("everyFloors")) {
+            settings.merchant.everyFloors = merchant.requiredPositiveInt("everyFloors");
+        }
+        if (merchant.has("sellRatio")) {
+            settings.merchant.sellRatio = merchant.requiredNumber("sellRatio");
+            if (!(settings.merchant.sellRatio > 0.0 && settings.merchant.sellRatio < 1.0)) {
+                merchant.fail("sellRatio", "must be above 0 and below 1 (selling pays less than buying), got "
+                        + std::to_string(settings.merchant.sellRatio));
+            }
+        }
+    }
     return settings;
 }
 
@@ -239,12 +255,25 @@ AbilityScores parseAbilities(const JsonFields& fields)
     return scores;
 }
 
+// A 5e damage type named by `key` (e.g. "poison"); `key` may be an array element ("x[2]").
+DamageType damageTypeNamed(const JsonFields& fields, std::string_view key, const std::string& name)
+{
+    const std::optional<DamageType> type = parseDamageType(name);
+    if (!type) {
+        fields.fail(key, "unknown damage type \"" + name + "\" (expected a 5e type such as poison or slashing)");
+    }
+    return *type;
+}
+
 MonsterAttack parseMonsterAttack(const JsonFields& fields)
 {
     MonsterAttack attack;
     attack.name = fields.requiredString("name");
     attack.toHit = fields.requiredInt("toHit");
     attack.damage = fields.requiredDice("damage");
+    if (fields.has("damageType")) {
+        attack.damageType = damageTypeNamed(fields, "damageType", fields.requiredString("damageType"));
+    }
     return attack;
 }
 
@@ -453,6 +482,15 @@ RacialTrait parseTrait(const JsonFields& fields)
     if (fields.has("surprisesUnreadyFoes")) {
         trait.surprisesUnreadyFoes = fields.requiredBool("surprisesUnreadyFoes");
     }
+    if (fields.has("rerollNaturalOnes")) {
+        trait.rerollNaturalOnes = fields.requiredBool("rerollNaturalOnes");
+    }
+    if (fields.has("resistances")) {
+        const std::vector<std::string> names = fields.requiredStringArray("resistances");
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            trait.resistances.push_back(damageTypeNamed(fields, "resistances[" + std::to_string(i) + "]", names[i]));
+        }
+    }
     return trait;
 }
 
@@ -541,6 +579,11 @@ ContentSet loadContent(const ContentFiles& files)
     if (const auto levelling = files.find(levellingFile); levelling != files.end()) {
         const nlohmann::json levellingJson = parseDataFile(levellingFile, levelling->second);
         content.levelling = parseLevellingTable(JsonFields{levellingJson, levellingFile}, content.monsters);
+    }
+    // Optional: without merchant.json the merchant has nothing to sell.
+    if (const auto merchant = files.find(merchantFile); merchant != files.end()) {
+        const nlohmann::json merchantJson = parseDataFile(merchantFile, merchant->second);
+        content.merchant = parseMerchantWares(JsonFields{merchantJson, merchantFile}, content.items);
     }
     return content;
 }
