@@ -13,6 +13,8 @@ inline constexpr WORD grey = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_BLUE
 inline constexpr WORD white = grey | FOREGROUND_INTENSITY;
 inline constexpr WORD darkGrey = FOREGROUND_INTENSITY;
 inline constexpr WORD yellow = FOREGROUND_RED | FOREGROUND_GREEN | FOREGROUND_INTENSITY;
+inline constexpr WORD red = FOREGROUND_RED | FOREGROUND_INTENSITY;
+inline constexpr WORD combatBanner = grey | FOREGROUND_INTENSITY | BACKGROUND_RED;
 } // namespace colour
 
 // An off-screen grid of characters and colour attributes. A whole frame is drawn here,

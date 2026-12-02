@@ -29,6 +29,12 @@ public:
     // As requiredInt, but the value must also be >= 1.
     int requiredPositiveInt(std::string_view key) const;
     JsonFields requiredObject(std::string_view key) const;
+    // A non-empty string.
+    std::string requiredString(std::string_view key) const;
+    // A string of exactly one printable ASCII character (map glyphs).
+    char requiredChar(std::string_view key) const;
+    // An array whose every element is an object; element i is named "key[i]" in errors.
+    std::vector<JsonFields> requiredObjectArray(std::string_view key) const;
 
     // Reports an invalid value for `key` (e.g. a cross-field check like min <= max).
     [[noreturn]] void fail(std::string_view key, const std::string& problem) const;
