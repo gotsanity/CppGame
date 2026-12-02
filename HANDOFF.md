@@ -1,6 +1,6 @@
 # Handoff: Dungeon Crawler Design Grilling Session
 
-**Status:** Grilling complete. All rounds (1-6) settled. Waiting for the user to confirm shared understanding.
+**Status:** Grilling complete and confirmed. Spec published as issue #1; 26 tickets published as sub-issues #2-#27 with native blocking edges. Next: start ticket 01 (#2) in orchestrator mode (see CLAUDE.md).
 **Date:** 2026-11-30
 **Method:** `mattpocock-skills:grilling`. We work through a design tree in rounds. Each round asks every question whose prerequisites are settled, numbered, with a recommended answer. "yes" accepts the recommendation. Don't write any code until the user confirms we have a shared understanding.
 
