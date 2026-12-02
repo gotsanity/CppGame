@@ -2,6 +2,7 @@
 
 #include "Data/ContentError.h"
 
+#include <cstddef>
 #include <limits>
 #include <utility>
 
@@ -80,6 +81,50 @@ JsonFields JsonFields::requiredObject(std::string_view key) const
         fail(key, "expected an object, got " + describeType(value));
     }
     return JsonFields{value, file_, pathOf(key)};
+}
+
+std::string JsonFields::requiredString(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_string()) {
+        fail(key, "expected a string, got " + describeType(value));
+    }
+    std::string text = value.get<std::string>();
+    if (text.empty()) {
+        fail(key, "must not be empty");
+    }
+    return text;
+}
+
+char JsonFields::requiredChar(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_string()) {
+        fail(key, "expected a string, got " + describeType(value));
+    }
+    const std::string text = value.get<std::string>();
+    const bool printableAscii = text.size() == 1 && text[0] >= ' ' && text[0] <= '~';
+    if (!printableAscii) {
+        fail(key, "expected one character (printable ASCII), got \"" + text + "\"");
+    }
+    return text[0];
+}
+
+std::vector<JsonFields> JsonFields::requiredObjectArray(std::string_view key) const
+{
+    const nlohmann::json& value = required(key);
+    if (!value.is_array()) {
+        fail(key, "expected an array, got " + describeType(value));
+    }
+    std::vector<JsonFields> elements;
+    for (std::size_t i = 0; i < value.size(); ++i) {
+        const std::string element = std::string{key} + "[" + std::to_string(i) + "]";
+        if (!value[i].is_object()) {
+            fail(element, "expected an object, got " + describeType(value[i]));
+        }
+        elements.emplace_back(value[i], file_, pathOf(element));
+    }
+    return elements;
 }
 
 void JsonFields::fail(std::string_view key, const std::string& problem) const

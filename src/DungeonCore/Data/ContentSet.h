@@ -1,6 +1,9 @@
 #pragma once
 
+#include "Data/MonsterDefinition.h"
 #include "Game/Settings.h"
+
+#include <vector>
 
 namespace dungeon {
 
@@ -14,6 +17,7 @@ namespace dungeon {
 //      which reports file + field on any error.
 struct ContentSet {
     Settings settings; // from config.json
+    std::vector<MonsterDefinition> monsters; // from monsters.json (optional file)
 };
 
 } // namespace dungeon

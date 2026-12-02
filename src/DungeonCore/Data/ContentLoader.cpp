@@ -8,12 +8,15 @@
 #include <iterator>
 #include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 namespace dungeon {
 
 namespace {
 
 constexpr const char* configFile = "config.json";
+constexpr const char* monstersFile = "monsters.json";
 
 const std::string& requiredFile(const ContentFiles& files, const std::string& name)
 {
@@ -63,6 +66,17 @@ FloorSettings parseFloorSettings(const JsonFields& fields)
     return floor;
 }
 
+MillisecondRange parseWanderInterval(const JsonFields& wander)
+{
+    MillisecondRange range;
+    range.min = wander.requiredPositiveInt("min");
+    range.max = wander.requiredPositiveInt("max");
+    if (range.max < range.min) {
+        wander.fail("max", "must be at least min (" + std::to_string(range.min) + ")");
+    }
+    return range;
+}
+
 Settings parseSettings(const JsonFields& fields)
 {
     Settings settings;
@@ -70,18 +84,64 @@ Settings parseSettings(const JsonFields& fields)
     settings.moveIntervalMs = fields.requiredPositiveInt("moveIntervalMs");
     settings.chordWindowMs = fields.requiredPositiveInt("chordWindowMs");
 
-    const JsonFields wander = fields.requiredObject("monsterWanderIntervalMs");
-    settings.monsterWanderIntervalMs.min = wander.requiredPositiveInt("min");
-    settings.monsterWanderIntervalMs.max = wander.requiredPositiveInt("max");
-    if (settings.monsterWanderIntervalMs.max < settings.monsterWanderIntervalMs.min) {
-        wander.fail("max", "must be at least min (" + std::to_string(settings.monsterWanderIntervalMs.min) + ")");
-    }
+    settings.monsterWanderIntervalMs = parseWanderInterval(fields.requiredObject("monsterWanderIntervalMs"));
 
     // Optional: without a "floor" section the FloorSettings defaults apply.
     if (fields.has("floor")) {
         settings.floor = parseFloorSettings(fields.requiredObject("floor"));
     }
     return settings;
+}
+
+AbilityScores parseAbilities(const JsonFields& fields)
+{
+    AbilityScores scores;
+    scores.strength = fields.requiredPositiveInt("str");
+    scores.dexterity = fields.requiredPositiveInt("dex");
+    scores.constitution = fields.requiredPositiveInt("con");
+    scores.intelligence = fields.requiredPositiveInt("int");
+    scores.wisdom = fields.requiredPositiveInt("wis");
+    scores.charisma = fields.requiredPositiveInt("cha");
+    return scores;
+}
+
+MonsterDefinition parseMonster(const JsonFields& fields, const Settings& settings)
+{
+    MonsterDefinition monster;
+    monster.id = fields.requiredString("id");
+    monster.name = fields.requiredString("name");
+    monster.glyph = fields.requiredChar("glyph");
+
+    const JsonFields stats = fields.requiredObject("stats");
+    monster.stats.hitPoints = stats.requiredPositiveInt("hitPoints");
+    monster.stats.armourClass = stats.requiredPositiveInt("armourClass");
+    monster.stats.speed = stats.requiredPositiveInt("speed");
+    monster.stats.abilities = parseAbilities(stats.requiredObject("abilities"));
+
+    monster.detectionRadius = fields.requiredInt("detectionRadius");
+    if (monster.detectionRadius < 0) {
+        fields.fail("detectionRadius", "must not be negative, got " + std::to_string(monster.detectionRadius));
+    }
+    // Optional: without its own interval a monster wanders on the config's timing.
+    monster.wanderIntervalMs = fields.has("wanderIntervalMs")
+        ? parseWanderInterval(fields.requiredObject("wanderIntervalMs"))
+        : settings.monsterWanderIntervalMs;
+    return monster;
+}
+
+std::vector<MonsterDefinition> parseMonsters(const JsonFields& fields, const Settings& settings)
+{
+    std::vector<MonsterDefinition> monsters;
+    for (const JsonFields& entry : fields.requiredObjectArray("monsters")) {
+        MonsterDefinition monster = parseMonster(entry, settings);
+        const bool duplicate = std::any_of(monsters.begin(), monsters.end(),
+            [&](const MonsterDefinition& earlier) { return earlier.id == monster.id; });
+        if (duplicate) {
+            entry.fail("id", "duplicate monster id \"" + monster.id + "\"");
+        }
+        monsters.push_back(std::move(monster));
+    }
+    return monsters;
 }
 
 // Reads every *.json file directly inside `directory`, keyed by file name.
@@ -112,6 +172,12 @@ ContentSet loadContent(const ContentFiles& files)
 
     ContentSet content;
     content.settings = parseSettings(JsonFields{configJson, configFile});
+
+    // Optional: without monsters.json the floors have no monsters.
+    if (const auto monsters = files.find(monstersFile); monsters != files.end()) {
+        const nlohmann::json monstersJson = parseDataFile(monstersFile, monsters->second);
+        content.monsters = parseMonsters(JsonFields{monstersJson, monstersFile}, content.settings);
+    }
     return content;
 }
 
