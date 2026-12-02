@@ -16,10 +16,11 @@ std::string describe(const std::string& file, const std::string& field, const st
 
 } // namespace
 
-ContentError::ContentError(std::string file, std::string field, const std::string& problem)
+ContentError::ContentError(std::string file, std::string field, std::string problem)
     : std::runtime_error{describe(file, field, problem)}
     , file_{std::move(file)}
     , field_{std::move(field)}
+    , problem_{std::move(problem)}
 {
 }
 

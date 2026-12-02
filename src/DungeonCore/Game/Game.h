@@ -1,16 +1,17 @@
 #pragma once
 
 #include "Core/RandomSource.h"
-#include "Data/Config.h"
+#include "Data/ContentSet.h"
 #include "Game/Command.h"
-#include "Game/GameOptions.h"
 #include "Game/MessageLog.h"
+#include "Game/Settings.h"
 #include "Game/Snapshot.h"
 #include "World/Floor.h"
 #include "World/Position.h"
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,8 +23,12 @@ namespace dungeon {
 class Game {
 public:
     // Every random decision draws from `random`; the same seed gives the same game.
-    // `options` carries the loaded content (config + definitions); the defaults suit most tests.
-    explicit Game(std::unique_ptr<RandomSource> random, GameOptions options = {});
+    // `settings` holds the timing values (movement interval, ...); defaults are the shipped tuning.
+    // The content set is otherwise empty: fine for tests that need no definitions.
+    explicit Game(std::unique_ptr<RandomSource> random, Settings settings = {});
+    // `content` is everything loaded from the JSON data files (Data/ContentLoader.h),
+    // including the settings from config.json.
+    Game(std::unique_ptr<RandomSource> random, ContentSet content);
 
     void submit(const Command& command);
     void advanceTicks(int ticks);
@@ -32,16 +37,24 @@ public:
     const std::vector<std::string>& messages() const { return log_.lines(); }
 
     // The tuning values this game was built with (tick rate, movement interval, chord window, ...).
-    const Config& config() const { return content_.config; }
+    const Settings& settings() const { return content_.settings; }
 
 private:
     void handle(const MoveCommand& command);
+    void handle(const StopMovingCommand& command);
+    void handle(const PauseCommand& command);
+
+    void advanceOneTick();
+    void stepPlayer(Direction direction, bool reportBump);
 
     std::unique_ptr<RandomSource> random_;
     ContentSet content_;
     Floor floor_;
     Position player_;
     std::uint64_t tick_ = 0;
+    bool paused_ = false;
+    std::optional<Direction> heldMove_;
+    int ticksUntilNextStep_ = 0;
     MessageLog log_;
 };
 
