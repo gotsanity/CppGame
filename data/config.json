@@ -1,0 +1,30 @@
+{
+  "ticksPerSecond": 20,
+  "moveIntervalMs": 150,
+  "chordWindowMs": 60,
+  "monsterWanderIntervalMs": { "min": 500, "max": 1000 },
+  "revealRadius": 3,
+  "merchant": { "everyFloors": 5, "sellRatio": 0.5 },
+  "monsterAi": { "keepDistance": 4, "fleeBelowPercent": 25 },
+  "monsterScaling": {
+    "depthsPerChallengeRating": 2,
+    "boostEveryFloors": 3,
+    "hitPointsPerBoost": 5,
+    "toHitPerBoost": 1,
+    "armourClassPerBoost": 1
+  },
+  "levelling": {
+    "hitPoints": "average",
+    "abilityScoreMaximum": 20,
+    "pastTable": { "experiencePerLevel": 50000, "hitPointsPerLevel": 5, "abilityIncreaseEveryLevels": 2,
+                   "extraSpellSlotEveryLevels": 2 }
+  },
+  "floor": {
+    "width": 160,
+    "height": 60,
+    "loopPercent": 20,
+    "rooms": { "minSize": 4, "maxSize": 12, "maxRooms": 30, "placementAttempts": 300 },
+    "caves": { "fillPercent": 45, "smoothingPasses": 4, "regionSize": 20 },
+    "generators": { "roomsAndCorridors": 1, "bsp": 1, "caves": 1 }
+  }
+}

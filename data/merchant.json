@@ -1,0 +1,23 @@
+{
+  "stockSize": 5,
+  "wares": [
+    { "item": "potion-of-healing", "weight": 4, "quantity": 3 },
+    { "item": "dagger", "weight": 2 },
+    { "item": "shortsword", "weight": 2 },
+    { "item": "leather-armour", "weight": 2 },
+    { "item": "shield", "weight": 2 },
+    { "item": "cloak", "weight": 1 },
+    { "item": "amulet", "weight": 1 },
+    { "item": "ring", "weight": 1 },
+    { "item": "scroll-of-magic-missile", "weight": 1 },
+    { "item": "scroll-of-burning-hands", "weight": 1 },
+    { "item": "scroll-of-thunderwave", "weight": 1 },
+    { "item": "scroll-of-chromatic-orb", "weight": 1 },
+    { "item": "scroll-of-shatter", "weight": 1 },
+    { "item": "scroll-of-acid-arrow", "weight": 1 },
+    { "item": "scroll-of-fireball", "weight": 1, "minDepth": 10 },
+    { "item": "scroll-of-lightning-bolt", "weight": 1, "minDepth": 10 },
+    { "item": "longsword", "weight": 2, "minDepth": 10 },
+    { "item": "potion-of-greater-healing", "weight": 2, "quantity": 2, "minDepth": 10 }
+  ]
+}

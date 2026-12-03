@@ -1,0 +1,68 @@
+{
+  "classes": [
+    {
+      "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],
+      "startingGear": {
+        "equip": ["longsword", "chain-mail", "shield"],
+        "items": [
+          { "item": "light-crossbow" }, { "item": "crossbow-bolt", "quantity": 20 },
+          { "item": "dungeoneers-pack" }
+        ]
+      },
+      "features": [
+        { "level": 1, "id": "fighting_style", "name": "Fighting Style" },
+        { "level": 1, "id": "second_wind", "name": "Second Wind" },
+        { "level": 2, "id": "action_surge", "name": "Action Surge" },
+        { "level": 5, "id": "extra_attack", "name": "Extra Attack" }
+      ]
+    },
+    {
+      "id": "rogue", "name": "Rogue", "hitDie": 8, "savingThrows": ["dex", "int"],
+      "skills": ["stealth", "acrobatics", "perception", "sleight_of_hand"],
+      "expertise": ["stealth", "perception"],
+      "features": [
+        { "level": 1, "id": "expertise", "name": "Expertise" },
+        { "level": 1, "id": "sneak_attack", "name": "Sneak Attack" },
+        { "level": 2, "id": "cunning_action", "name": "Cunning Action" }
+      ],
+      "startingGear": {
+        "equip": ["rapier", "leather-armour"],
+        "items": [
+          { "item": "shortbow" }, { "item": "arrow", "quantity": 20 },
+          { "item": "dagger" }, { "item": "dagger" },
+          { "item": "thieves-tools" }, { "item": "burglars-pack" }
+        ]
+      }
+    },
+    {
+      "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": ["int", "wis"],
+      "startingGear": {
+        "equip": ["quarterstaff"],
+        "items": [ { "item": "spellbook" }, { "item": "arcane-focus" }, { "item": "scholars-pack" } ]
+      },
+      "features": [
+        { "level": 1, "id": "spellcasting", "name": "Spellcasting" },
+        { "level": 1, "id": "arcane_recovery", "name": "Arcane Recovery" }
+      ],
+      "spellcasting": {
+        "ability": "int", "slots": "full", "spellList": "known",
+        "startingSpells": ["fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile", "burning_hands", "thunderwave"]
+      }
+    },
+    {
+      "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],
+      "startingGear": {
+        "equip": ["mace", "scale-mail", "shield"],
+        "items": [
+          { "item": "light-crossbow" }, { "item": "crossbow-bolt", "quantity": 20 },
+          { "item": "holy-symbol" }, { "item": "priests-pack" }
+        ]
+      },
+      "features": [
+        { "level": 1, "id": "spellcasting", "name": "Spellcasting" },
+        { "level": 2, "id": "channel_divinity", "name": "Channel Divinity: Turn Undead" }
+      ],
+      "spellcasting": { "ability": "wis", "slots": "full", "spellList": "class" }
+    }
+  ]
+}

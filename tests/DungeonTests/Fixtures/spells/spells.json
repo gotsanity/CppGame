@@ -1,0 +1,33 @@
+{
+  "slotTables": {
+    "full": [
+      { "level": 1, "slots": [2] },
+      { "level": 2, "slots": [3] },
+      { "level": 3, "slots": [4, 2] }
+    ]
+  },
+  "spells": [
+    { "id": "sacred_flame", "name": "Sacred Flame", "level": 0, "classes": ["cleric"], "range": 60,
+      "resolution": "save", "save": { "ability": "dex", "onSuccess": "none" },
+      "effect": "damage", "dice": "1d8", "damageType": "radiant", "cantripScaling": true },
+    { "id": "fire_bolt", "name": "Fire Bolt", "level": 0, "classes": ["wizard"], "range": 120,
+      "resolution": "attack", "effect": "damage", "dice": "1d10", "damageType": "fire", "cantripScaling": true },
+    { "id": "cure_wounds", "name": "Cure Wounds", "level": 1, "classes": ["cleric"], "target": "self",
+      "resolution": "automatic", "effect": "healing", "dice": "1d8", "addAbilityModifier": true },
+    { "id": "guiding_bolt", "name": "Guiding Bolt", "level": 1, "classes": ["cleric"], "range": 120,
+      "resolution": "attack", "effect": "damage", "dice": "4d6", "damageType": "radiant" },
+    { "id": "holy_burst", "name": "Holy Burst", "level": 1, "classes": ["cleric"], "range": 60, "area": "3x3",
+      "resolution": "save", "save": { "ability": "dex", "onSuccess": "half" },
+      "effect": "damage", "dice": "2d6", "damageType": "radiant" },
+    { "id": "magic_missile", "name": "Magic Missile", "level": 1, "classes": ["wizard"], "range": 120,
+      "resolution": "automatic", "effect": "damage", "dice": "1d4+1", "damageType": "force", "darts": 3 },
+    { "id": "chromatic_orb", "name": "Chromatic Orb", "level": 1, "classes": ["wizard"], "range": 90,
+      "resolution": "attack", "effect": "damage", "dice": "3d8", "damageType": "acid" },
+    { "id": "shatter", "name": "Shatter", "level": 2, "classes": ["wizard"], "range": 60, "area": "3x3",
+      "resolution": "save", "save": { "ability": "con", "onSuccess": "half" },
+      "effect": "damage", "dice": "3d8", "damageType": "thunder" },
+    { "id": "spiritual_weapon", "name": "Spiritual Weapon", "level": 2, "classes": ["cleric"],
+      "castingTime": "bonusAction", "range": 60, "resolution": "attack", "effect": "damage", "dice": "1d8",
+      "damageType": "force", "addAbilityModifier": true }
+  ]
+}

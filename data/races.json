@@ -1,0 +1,39 @@
+{
+  "races": [
+    {
+      "id": "human", "name": "Human", "speed": 30,
+      "abilityBonuses": { "str": 1, "dex": 1, "con": 1, "int": 1, "wis": 1, "cha": 1 },
+      "trait": {
+        "id": "versatile", "name": "Versatile",
+        "description": "+1 to every ability score."
+      }
+    },
+    {
+      "id": "dwarf", "name": "Dwarf", "speed": 25,
+      "abilityBonuses": { "con": 2, "wis": 1 },
+      "trait": {
+        "id": "dwarvenResilience", "name": "Dwarven Resilience",
+        "description": "Resistance to poison damage: poison damage is halved.",
+        "resistances": ["poison"]
+      }
+    },
+    {
+      "id": "elf", "name": "Elf", "speed": 30,
+      "abilityBonuses": { "dex": 2, "int": 1 },
+      "trait": {
+        "id": "keenSenses", "name": "Keen Senses",
+        "description": "Reveal radius 5; monsters must come 2 squares closer to spot you; in a first round you surprise foes yet to act.",
+        "revealRadius": 5, "detectionRangeBonus": 2, "surprisesUnreadyFoes": true
+      }
+    },
+    {
+      "id": "halfling", "name": "Halfling", "speed": 25, "size": "small",
+      "abilityBonuses": { "dex": 2, "cha": 1 },
+      "trait": {
+        "id": "lucky", "name": "Lucky",
+        "description": "Reroll a natural 1 on an attack roll.",
+        "rerollNaturalOnes": true
+      }
+    }
+  ]
+}

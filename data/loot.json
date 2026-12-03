@@ -1,0 +1,50 @@
+{
+  "default": {
+    "gold": "1d6",
+    "itemChancePercent": 20,
+    "items": [
+      { "item": "potion-of-healing", "weight": 6 },
+      { "item": "potion-of-greater-healing", "weight": 1 },
+      { "item": "dagger", "weight": 2 },
+      { "item": "shortsword", "weight": 1 },
+      { "item": "longsword", "weight": 1 },
+      { "item": "leather-armour", "weight": 1 },
+      { "item": "shield", "weight": 1 },
+      { "item": "cloak", "weight": 1 },
+      { "item": "amulet", "weight": 1 },
+      { "item": "ring", "weight": 1 },
+      { "item": "scroll-of-magic-missile", "weight": 1 },
+      { "item": "scroll-of-burning-hands", "weight": 1 },
+      { "item": "scroll-of-thunderwave", "weight": 1 },
+      { "item": "scroll-of-chromatic-orb", "weight": 2 },
+      { "item": "scroll-of-shatter", "weight": 2, "minDepth": 3 },
+      { "item": "scroll-of-acid-arrow", "weight": 2, "minDepth": 3 },
+      { "item": "scroll-of-fireball", "weight": 1, "minDepth": 5 },
+      { "item": "scroll-of-lightning-bolt", "weight": 1, "minDepth": 5 }
+    ]
+  },
+  "monsters": {
+    "rat": { "itemChancePercent": 5, "items": [ { "item": "potion-of-healing" } ] },
+    "goblin": {
+      "gold": "2d6",
+      "itemChancePercent": 30,
+      "items": [
+        { "item": "potion-of-healing", "weight": 4 },
+        { "item": "dagger", "weight": 2 },
+        { "item": "shortsword", "weight": 2 },
+        { "item": "shield", "weight": 1 },
+        { "item": "ring", "weight": 1 }
+      ]
+    }
+  },
+  "magic": {
+    "valuePerEnhancement": 250,
+    "bands": [
+      { "minDepth": 1, "chancePercent": 10, "enhancementWeights": [3, 1], "propertyCountWeights": [1, 3] },
+      { "minDepth": 3, "chancePercent": 20, "enhancementWeights": [3, 3, 1], "propertyCountWeights": [1, 4, 1] },
+      { "minDepth": 6, "chancePercent": 30, "enhancementWeights": [2, 4, 2, 1], "propertyCountWeights": [1, 4, 2] },
+      { "minDepth": 10, "chancePercent": 45, "enhancementWeights": [1, 3, 3, 2], "propertyCountWeights": [1, 3, 3, 1] },
+      { "minDepth": 15, "chancePercent": 60, "enhancementWeights": [1, 2, 3, 3], "propertyCountWeights": [0, 2, 3, 2] }
+    ]
+  }
+}

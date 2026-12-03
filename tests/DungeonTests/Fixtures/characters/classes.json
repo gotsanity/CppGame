@@ -1,0 +1,32 @@
+{
+  "classes": [
+    {
+      "id": "fighter", "name": "Fighter", "hitDie": 10, "savingThrows": ["str", "con"],
+      "startingGear": {
+        "equip": ["longsword", "chain-mail", "shield"],
+        "items": [ { "item": "dungeoneers-pack" } ]
+      }
+    },
+    {
+      "id": "rogue", "name": "Rogue", "hitDie": 8, "savingThrows": ["dex", "int"],
+      "startingGear": {
+        "equip": ["rapier", "leather-armour"],
+        "items": [ { "item": "thieves-tools" } ]
+      }
+    },
+    {
+      "id": "wizard", "name": "Wizard", "hitDie": 6, "savingThrows": ["int", "wis"],
+      "startingGear": {
+        "equip": ["quarterstaff"],
+        "items": [ { "item": "spellbook" } ]
+      }
+    },
+    {
+      "id": "cleric", "name": "Cleric", "hitDie": 8, "savingThrows": ["wis", "cha"],
+      "startingGear": {
+        "equip": ["mace", "scale-mail", "shield"],
+        "items": [ { "item": "holy-symbol" } ]
+      }
+    }
+  ]
+}

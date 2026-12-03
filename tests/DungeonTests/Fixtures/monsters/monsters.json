@@ -1,0 +1,19 @@
+{
+  "monsters": [
+    {
+      "id": "goblin", "name": "Goblin", "glyph": "g",
+      "stats": { "hitPoints": 7, "armourClass": 15, "speed": 30,
+                 "abilities": { "str": 8, "dex": 14, "con": 10, "int": 10, "wis": 8, "cha": 8 } },
+      "attack": { "name": "Scimitar", "toHit": 4, "damage": "1d6+2" },
+      "detectionRadius": 6
+    },
+    {
+      "id": "rat", "name": "Giant Rat", "glyph": "r",
+      "stats": { "hitPoints": 7, "armourClass": 12, "speed": 30,
+                 "abilities": { "str": 7, "dex": 15, "con": 11, "int": 2, "wis": 10, "cha": 4 } },
+      "attack": { "name": "Bite", "toHit": 4, "damage": "1d4+2" },
+      "detectionRadius": 4,
+      "wanderIntervalMs": { "min": 300, "max": 400 }
+    }
+  ]
+}

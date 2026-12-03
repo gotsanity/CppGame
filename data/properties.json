@@ -1,0 +1,26 @@
+{
+  "properties": [
+    { "id": "warding", "name": "Warding", "kinds": ["cloak", "amulet", "ring"], "weight": 6, "value": 150,
+      "effect": { "armourClassBonus": 1 } },
+    { "id": "swift", "name": "Swift", "kinds": ["armour", "cloak", "amulet", "ring"], "weight": 4, "value": 200,
+      "effect": { "speedBonus": 10 } },
+    { "id": "flaming", "name": "Flaming", "kinds": ["weapon"], "minDepth": 3, "weight": 4, "value": 300,
+      "effect": { "onHitDamage": { "dice": "1d6", "type": "fire" } } },
+    { "id": "frost", "name": "Frost", "kinds": ["weapon"], "minDepth": 3, "weight": 4, "value": 300,
+      "effect": { "onHitDamage": { "dice": "1d6", "type": "cold" } } },
+    { "id": "shocking", "name": "Shocking", "kinds": ["weapon"], "minDepth": 5, "weight": 3, "value": 350,
+      "effect": { "onHitDamage": { "dice": "1d8", "type": "lightning" } } },
+    { "id": "fireproof", "name": "Fireproof", "kinds": ["armour", "shield", "cloak", "ring"], "minDepth": 3,
+      "weight": 3, "value": 250, "effect": { "resistances": ["fire"] } },
+    { "id": "frostproof", "name": "Frostproof", "kinds": ["armour", "shield", "cloak", "ring"], "minDepth": 3,
+      "weight": 3, "value": 250, "effect": { "resistances": ["cold"] } },
+    { "id": "venomward", "name": "Venomward", "kinds": ["armour", "amulet", "ring"], "minDepth": 4,
+      "weight": 3, "value": 250, "effect": { "resistances": ["poison"] } },
+    { "id": "vampiric", "name": "Vampiric", "kinds": ["weapon"], "minDepth": 8, "weight": 2, "value": 600,
+      "effect": { "lifeStealPercent": 50 } },
+    { "id": "aegis", "name": "Aegis", "kinds": ["cloak", "amulet", "ring"], "minDepth": 10, "weight": 1,
+      "value": 800, "effect": { "armourClassBonus": 2 } },
+    { "id": "radiant", "name": "Radiant", "kinds": ["weapon"], "minDepth": 12, "weight": 1, "value": 900,
+      "effect": { "onHitDamage": { "dice": "2d6", "type": "radiant" } } }
+  ]
+}
